@@ -103,6 +103,7 @@ export function player(scene, sim, R) {
     col,
     walk(dt, input, yaw) {
       const move = V(input.x, 0, -input.y)
+        .clampLength(0, 1)
         .applyAxisAngle(V(0, 1, 0), yaw)
         .multiplyScalar(input.fast ? 7 : 3.4)
       vel.x = damp(vel.x, move.x, 15, dt)

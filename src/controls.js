@@ -1,4 +1,4 @@
-import { clamp } from './art'
+import { clamp } from './art.js'
 export function controls(interact, pause) {
   const keys = new Set(),
     state = { x: 0, y: 0, yaw: -0.32, pitch: 0.155, fast: false, last: 0 }
@@ -112,13 +112,15 @@ export function engine() {
       osc.connect(gain)
       osc.start()
     }
-    ctx.resume()
+    if (ctx.state !== 'running') ctx.resume().catch(() => {})
   }
   addEventListener('pointerdown', unlock)
   addEventListener('keydown', unlock)
+  // Touch activation on Safari can arrive on release.
+  addEventListener('pointerup', unlock)
   return (car, gas) => {
     if (!ctx) return
-    gain.gain.setTargetAtTime(car ? 0.1 : 0, ctx.currentTime, 0.1)
+    gain.gain.setTargetAtTime(car ? 0.075 + gas * 0.05 : 0, ctx.currentTime, 0.1)
     osc.frequency.setTargetAtTime(
       43 + Math.abs(car?.speed || 0) * 4 + gas * 19,
       ctx.currentTime,

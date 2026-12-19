@@ -151,7 +151,7 @@ async function start() {
           2,
         )
       }
-      if (!exit) {
+      if (!exit && !tr.switched) {
         hero.actor.position.lerpVectors(start, outside, Math.min(1, tr.t * 2))
         hero.actor.animate(dt, 3)
       }
@@ -220,6 +220,7 @@ async function start() {
     hudElapsed += dt
     if (hudElapsed < 0.085) return
     hudElapsed = 0
+    sound(car, input.gas)
     near = null
     let best = 4.3
     for (const c of [...doors, ...ai.cars]) {
