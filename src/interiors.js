@@ -3,6 +3,7 @@ import { box, mesh, standard, V, damp } from './art'
 export function interiors(scene, s, solid) {
   const light = new PointLight(0xffecd3, 0, 8, 1.4)
   scene.add(light)
+  s.roomLight = light
   const fixtures = standard(0xffffff, {
     emissive: 0xfff7e5,
     emissiveIntensity: 2,

@@ -37,7 +37,15 @@ export function traffic(scene, sim, R, s) {
         [0xe79321, 0x4597df, 0xf0dbb4][i],
       ),
     )
-  s.parking.slice(0, 5).forEach(({ q, yaw }, i) => {
+  for (const [x, z, type, yaw, c] of [
+    [88, -171.3, 2, Math.PI, 0x452a27],
+    [63.5, -172, 1, 0, 0x42515d],
+    [136, -171, 0, Math.PI, 0xb77421],
+    [128.5, -154, 1, 0, 0xc8bfb2],
+  ]) {
+    cars.push(vehicle(scene, sim, R, type, x, z, yaw, c))
+  }
+  s.parking.slice(0, 3).forEach(({ q, yaw }, i) => {
     cars.push(
       vehicle(
         scene,
@@ -161,6 +169,16 @@ export function traffic(scene, sim, R, s) {
       pedestrian(j * 8, k)
       pedestrian(k, j * 8, 1)
     }
+  for (const [x, z] of [
+    [73, -167.83],
+    [114, -158.25],
+    [146, -167.83],
+  ]) {
+    pedestrian(x, z, 1)
+    const n = people.at(-1)
+    n.lane = true
+    n.g.position.y = 0
+  }
   const trafficState = { cars, tick, pedestrian, people, alert: 0, detail: 0 }
   let time = 0
   function tick(dt, p) {
@@ -303,6 +321,9 @@ export function traffic(scene, sim, R, s) {
       if (npc.flee > 0) {
         speed = 5
         npc.flee -= dt
+      } else if (npc.lane) {
+        if (pos.x > 153) npc.dir = -1
+        if (pos.x < 63) npc.dir = 1
       } else if (Math.abs(pos[key]) > 36) npc.dir = -Math.sign(pos[key])
       else if (
         pos[key] * npc.dir < -6 &&

@@ -110,7 +110,7 @@ export function combat(scene, sim, R, hero, ai, camera, input, sound) {
       sound(null, 0)
       $('pause').querySelector('strong').textContent = 'Down'
       $('pause').querySelector('p').textContent =
-        'You lost consciousness. Respawn in Pelican Key to start again.'
+        'You lost consciousness. Respawn on Banyan Lane to start again.'
       $('resume').hidden = $('skip').hidden = $('guide').hidden = true
       $('reset').textContent = 'Respawn'
       $('pause').showModal()

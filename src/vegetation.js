@@ -97,7 +97,7 @@ export function vegetation(s) {
           'hsl(' + (48 + rng() * 33) + ',32%,' + (22 + rng() * 34) + '%)'
         c.beginPath()
         c.moveTo(x, 64)
-        c.lineTo(x + 3, 64)
+        c.lineTo(x + 1.7, 64)
         c.lineTo(x + rng() * 27 - 13, rng() * 53)
         c.fill()
       }
@@ -126,12 +126,12 @@ export function vegetation(s) {
     for (let i = 0; i < 3; i++)
       s.put(
         flat,
-        0xfbf2e2,
+        0x838c57,
         x,
-        -0.045 + 0.15,
+        0.024,
         z,
-        2.65,
-        0.35 + rng() * 0.26,
+        0.91,
+        0.144 + rng() * 0.114,
         1,
         yaw + 1.57 + i * 0.3,
         grass,

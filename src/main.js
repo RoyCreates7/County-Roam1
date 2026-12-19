@@ -51,7 +51,7 @@ async function start() {
   let car = null,
     near = null,
     transition = null,
-    time = 8.2,
+    time = 15.67,
     night = false
   const wheel = $('wheel')
   const input = controls(interact, pause, () => {
@@ -59,7 +59,7 @@ async function start() {
   })
   const fight = combat(scene, sim, R, hero, ai, camera, input, sound)
   hero.footstep = () => sound.step?.()
-  const focus = V(-7.85, 1.3, 18)
+  const focus = V(90.2, 1.3, -168.95)
   function pause() {
     if (!hero.hp) return
     if (wheel.open) {
@@ -273,7 +273,7 @@ async function start() {
       (portrait ? 70 : 54) + cruising * 6 - (fight.selected && !car ? 7 : 0)
     camera.fov = T.MathUtils.damp(camera.fov, fov, 6, dt)
     camera.updateProjectionMatrix()
-    const subject = p.clone().add(V(0, car ? 1.27 : 1.37, 0))
+    const subject = p.clone().add(V(0, car ? 1.27 : 1.34, 0))
     if (car)
       subject.addScaledVector(heading(car.yaw), Math.min(2, speed * 0.085))
     focus.lerp(subject, 1 - Math.exp(-(car ? 8 : 14) * dt))
@@ -285,7 +285,7 @@ async function start() {
       (fight.selected ? 0.55 : portrait ? 0.24 : 0.43) * (1 - chase)
     const shoulder = V(offset, 0, 0).applyAxisAngle(V(0, 1, 0), input.yaw)
     const boom = T.MathUtils.lerp(
-      portrait ? 3.45 : 2.65,
+      portrait ? 3.25 : 2.18,
       7.55 + cruising * 0.8,
       chase,
     )
@@ -333,7 +333,7 @@ async function start() {
       const inside = (x, z) => Math.abs(p.x - x) < 2 && Math.abs(p.z - z) < 1.65
       if (inside(-18, 18.5) && hero.hp < 100)
         near = { label: 'Eat • restore health', use: () => fight.heal() }
-      else if (inside(18, -17) && !ai.alert)
+      else if ((inside(18, -17) || inside(96, -181.9)) && !ai.alert)
         near = {
           label: 'Rest 6 hours',
           use: () => {
@@ -384,11 +384,13 @@ async function start() {
         .map((v) => String(v).padStart(2, '0'))
         .join(':')
     $('place').textContent =
-      Math.max(Math.abs(p.x), Math.abs(p.z)) > 55
-        ? 'Coastal Hwy'
-        : p.z < -8
-          ? 'Bayview'
-          : 'Pelican Key'
+      p.x > 46 && p.x < 172 && p.z < -137
+        ? 'Banyan Lane'
+        : Math.max(Math.abs(p.x), Math.abs(p.z)) > 55
+          ? 'Coastal Hwy'
+          : p.z < -8
+            ? 'Bayview'
+            : 'Pelican Key'
     map(p)
   }
   const ctx = $('map').getContext('2d')
@@ -429,14 +431,14 @@ async function start() {
       ctx.fill()
     }
     doors.forEach(({ pos }, i) => {
-      ctx.fillStyle = ['#ec9859', '#4e89ed', '#e26b81'][i]
+      ctx.fillStyle = ['#ec9859', '#4e89ed', '#e26b81', '#f3b667'][i]
       ctx.beginPath()
       ctx.arc(pos.x, pos.z, 7, 0, 7)
       ctx.fill()
       ctx.fillStyle = 'white'
       ctx.font = 'bold 10px sans-serif'
       ctx.textAlign = 'center'
-      ctx.fillText(['$', 'G', 'H'][i], pos.x, pos.z + 3)
+      ctx.fillText(['$', 'G', 'H', 'H'][i], pos.x, pos.z + 3)
     })
     ctx.fillStyle = '#4988ff'
     for (const entity of [

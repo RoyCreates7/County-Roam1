@@ -1,6 +1,14 @@
 # County Roam — Marlin County
 
-A compact single-player free-roam game built with Three.js, Rapier 3D and Vite. You start beside a gold and cream Veloce GT in Pelican Key. Follow either coastal loop across the bridges and back to the downtown lights. The minimap marks Palm Mart ($), Keys Auto (G) and Bay House (H).
+A compact single-player free-roam game built with Three.js, Rapier 3D and Vite. You start beside a burgundy Summit SUV at 396 Banyan Lane. Walk up the garden path to enter the cream house. Rest by the sofa to heal and advance six hours when clear of the police. The other seven houses on this street have exterior detail only. Follow either end of the street around the island and across the bridge to downtown. The minimap marks Palm Mart ($), Keys Auto (G) and Bay House (H).
+
+## In-game views
+
+![Banyan Lane driveway](docs/driveway.jpg)
+
+![Street view](docs/street.jpg)
+
+![Starter home](docs/kitchen.jpg)
 
 ## Run
 
@@ -28,7 +36,7 @@ Run `npm test` for vehicle geometry, driving, combat, routes and audio tests and
 ## Implementation
 
 - `main.js` handles the fixed 60 Hz physics loop, camera, HUD and seat changes.
-- `art.js`, `coast.js`, `county.js`, `world.js` and `interiors.js` build the geometry, map, furniture and door collisions.
+- `art.js`, `coast.js`, `county.js`, `world.js`, `neighborhood.js`, `home.js` and `interiors.js` build the geometry, map, furniture and door collisions.
 - `actors.js`, `player.js`, `vehicle.js` and `traffic.js` manage the articulated characters, suspension, road signals, lane traffic and pedestrians.
 - `combat.js` and `dispatch.js` manage health, aiming, damage and police pursuit. `routes.js` plans lane turns.
 - `controls.js` handles pointer input, keyboard and audio. `lighting.js` handles the sky and day cycle.

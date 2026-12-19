@@ -469,4 +469,61 @@ dialog small {
     right: calc(var(--edge) + 194px);
   }
 }
-#pause #perf {display:block;letter-spacing:.04em;font-size:12px;color:#c1dfda;margin:8px 0}
+#pause #perf {
+  display: block;
+  letter-spacing: 0.04em;
+  font-size: 12px;
+  color: #c1dfda;
+  margin: 8px 0;
+}
+/* Leave the street visible under the controls. */
+#hud section {
+  animation: district 5s ease forwards;
+}
+@keyframes district {
+  0%,
+  65% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+#map {
+  border: 1px solid #fff9;
+  opacity: 0.81;
+  width: clamp(78px, 10vw, 118px);
+}
+#life {
+  width: clamp(78px, 10vw, 118px);
+  height: 6px;
+}
+#clock,
+#actions button,
+#weapons,
+#use,
+#pad,
+header button {
+  background: #10171f64;
+  backdrop-filter: none;
+  border: 1px solid #fff5;
+  text-shadow: 0 1px 4px #000;
+}
+#place {
+  font-size: 23px;
+}
+#hud small {
+  font-size: 8px;
+}
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(
+    ellipse at center,
+    transparent 53%,
+    rgba(12, 16, 23, 0.18)
+  );
+  pointer-events: none;
+  z-index: -1;
+}

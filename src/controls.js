@@ -1,7 +1,7 @@
 import { clamp } from './art.js'
 export function controls(interact, pause, wheel) {
   const keys = new Set(),
-    state = { x: 0, y: 0, yaw: -0.49, pitch: 0.155, fast: false, last: 0 }
+    state = { x: 0, y: 0, yaw: -0.52, pitch: 0.115, fast: false, last: 0 }
   const held = new Map()
   let stick,
     look,

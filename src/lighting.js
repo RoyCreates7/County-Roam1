@@ -15,6 +15,7 @@ export function lighting(scene, s) {
     near: 0.2,
     far: 155,
   })
+  sun.shadow.camera.updateProjectionMatrix()
   sun.shadow.normalBias = 0.021
   sun.shadow.bias = -0.0003
   scene.fog = new T.FogExp2(0xffecd5, 0.0058)
@@ -125,9 +126,9 @@ export function lighting(scene, s) {
     const warmth = 1 - clamp(h * 1.38, 0, 1)
     sun.color.setRGB(1, 0.9 - 0.35 * warmth, 0.78 - 0.5 * warmth)
     sun.intensity = 4.85 * day
-    sky.intensity = 0.36 + day * 0.86
-    scene.environmentIntensity = 0.14 + day * 0.57
-    uniforms.top.value.set(0x101834).lerp(new T.Color(0x357eb6), day)
+    sky.intensity = 0.33 + day * 0.54
+    scene.environmentIntensity = 0.13 + day * 0.44
+    uniforms.top.value.set(0x101834).lerp(new T.Color(0x5d8399), day)
     scene.fog.color
       .set(0x273451)
       .lerp(

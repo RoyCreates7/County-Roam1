@@ -169,8 +169,13 @@ export function person(scene, shirt = 0x192235, hero = false, police = false) {
 }
 export function player(scene, sim, R) {
   const actor = person(scene, undefined, true)
+  actor.rotation.y = -0.52
   const body = sim.createRigidBody(
-    R.RigidBodyDesc.kinematicPositionBased().setTranslation(-7.85, 1.02, 18),
+    R.RigidBodyDesc.kinematicPositionBased().setTranslation(
+      90.2,
+      0.96,
+      -168.95,
+    ),
   )
   const col = sim.createCollider(R.ColliderDesc.capsule(0.6, 0.32), body)
   const ctrl = sim.createCharacterController(0.013)

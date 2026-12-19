@@ -267,5 +267,6 @@ export function world(scene, sim, R) {
   )
   solid(9, 3.5, 11, 0.23, 7, 0.23)
   const doors = interiors(scene, s, solid)
+  doors.push(s.home)
   return { s, solid, doors }
 }

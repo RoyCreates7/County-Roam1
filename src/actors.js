@@ -1,3 +1,4 @@
+import { resortShirt } from './shirt.js'
 import { sampleStride } from './gait.js'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
@@ -8,9 +9,10 @@ const residents = []
 const loader = new GLTFLoader()
 export async function loadCast() {
   await Promise.all(
-    [0, 1].map(async (i) => {
+    [0, 1, 2].map(async (i) => {
       const { scene } = await loader.loadAsync(
-        import.meta.env.BASE_URL + 'media/resident' + i + '.glb',
+        import.meta.env.BASE_URL +
+          (i === 2 ? 'media/lead0.glb' : 'media/resident' + i + '.glb'),
       )
       scene.traverse((o) => {
         if (!o.isMesh) return
@@ -32,7 +34,7 @@ const Q = () => new T.Quaternion()
 const axis = V(0, 1, 0)
 export function cast(scene, color, hero, police) {
   const female = !hero && !police && ++count % 3 === 0
-  const original = residents[+female]
+  const original = (hero && residents[2]) || residents[+female]
   if (!original) return null
   const g = new T.Group(),
     model = clone(original),
@@ -51,10 +53,13 @@ export function cast(scene, color, hero, police) {
     }
     if (o.isMesh && o.name.includes('casual')) {
       o.material = o.material.clone()
-      o.material.color.set(police ? 0x243454 : hero ? 0xd7cebf : color)
+      if (hero && residents[2] && o.material.map) {
+        o.material.map = resortShirt(o.material.map)
+        o.material.color.set(0xffffff)
+      } else o.material.color.set(police ? 0x243454 : hero ? 0xd7cebf : color)
     }
   })
-  const size = female ? 1.045 : 1.025
+  const size = hero ? 0.98 : female ? 1.045 : 1.025
   model.scale.setScalar(size)
   model.rotation.y = Math.PI
   const pelvis = bones.Hips.position.clone()

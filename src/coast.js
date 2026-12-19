@@ -1,3 +1,4 @@
+import { neighborhood } from './neighborhood.js'
 import { vegetation } from './vegetation.js'
 import * as T from 'three'
 import {
@@ -127,6 +128,7 @@ export function coast(scene, sim, R, s, solid, palm) {
           i % 3 ? 0x647337 : 0xe94861,
         )
     }
+  neighborhood(s, solid, palm, { shrub, verge, contact })
   for (const road of roads) {
     function strip(mat, offset, half, y, skip = 0) {
       const pts = [],
@@ -141,7 +143,11 @@ export function coast(scene, sim, R, s, solid, palm) {
           uv.push(d / 6, dist / 6)
         }
         const j = i * 2
-        if (i > skip && i < road.length - skip)
+        if (
+          (mat === asphalt || !(p.x > 54 && p.x < 162 && p.z < -156)) &&
+          i > skip &&
+          i < road.length - skip
+        )
           faces.push(j - 2, j, j - 1, j - 1, j, j + 1)
       })
       surface(pts, faces, uv, mat, mat === asphalt)
@@ -194,6 +200,10 @@ export function coast(scene, sim, R, s, solid, palm) {
           b(0x878576, q.x, 1.12, q.z, 0.13, 0.12, len + 0.25, yaw)
           solid(q.x, 0.52, q.z, 0.28, 1.1, len + 0.24, yaw)
         }
+        prev = null
+        return
+      }
+      if (p.z < -131 && p.x > 40 && p.x < 178) {
         prev = null
         return
       }
