@@ -1,7 +1,7 @@
 import { clamp } from './art.js'
 export function controls(interact, pause, wheel) {
   const keys = new Set(),
-    state = { x: 0, y: 0, yaw: -0.32, pitch: 0.155, fast: false, last: 0 }
+    state = { x: 0, y: 0, yaw: -0.49, pitch: 0.155, fast: false, last: 0 }
   const held = new Map()
   let stick,
     look,
@@ -164,6 +164,29 @@ export function engine() {
       ctx.currentTime,
       0.09,
     )
+  }
+  let foot
+  update.step = () => {
+    if (!ctx) return
+    if (!foot) {
+      foot = ctx.createBuffer(
+        1,
+        Math.floor(ctx.sampleRate * 0.13),
+        ctx.sampleRate,
+      )
+      const a = foot.getChannelData(0)
+      let low = 0
+      for (let i = 0; i < a.length; i++) {
+        const t = i / ctx.sampleRate
+        low = 0.91 * low + 0.09 * (Math.random() - 0.5)
+        a[i] = (0.5 * low + 0.046 * Math.sin(520 * t)) * Math.exp(-t * 32)
+      }
+    }
+    const source = ctx.createBufferSource()
+    source.buffer = foot
+    source.playbackRate.value = 0.87 + Math.random() * 0.24
+    source.connect(ctx.destination)
+    source.start()
   }
   update.shot = (slot) => {
     if (!ctx) return

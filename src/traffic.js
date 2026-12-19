@@ -1,3 +1,4 @@
+import { lanes, laneAt, sample } from './county.js'
 import {
   box,
   flat,
@@ -33,29 +34,45 @@ export function traffic(scene, sim, R, s) {
         [-4.61, 4.6, 17][i],
         [16.4, 27, 4.5][i],
         i === 2 ? -Math.PI / 2 : 0,
-        [0xff4220, 0x4597df, 0xf0dbb4][i],
+        [0xe79321, 0x4597df, 0xf0dbb4][i],
       ),
     )
-  for (let axis = 0; axis < 2; axis++)
-    for (let j of [-1, 1])
-      for (let k = 0; k < 2; k++) {
-        const a = (axis * Math.PI) / 2 + (j < 0 ? Math.PI : 0)
-        const [x, z] = local(0, 0, a, 2, k ? 75 : 18 + random() * 14)
-        cars.push(
-          vehicle(
-            scene,
-            sim,
-            R,
-            (axis + k + (j > 0)) % 3,
-            x,
-            z,
-            a,
-            pick([0x297487, 0xeab340, 0xefefeb, 0x752344]),
-            true,
-          ),
-        )
-      }
-  const patrol = cars.find((c) => c.route && c.type === 1)
+  s.parking.slice(0, 5).forEach(({ q, yaw }, i) => {
+    cars.push(
+      vehicle(
+        scene,
+        sim,
+        R,
+        i % 3,
+        q.x,
+        q.z,
+        yaw,
+        [0x294559, 0x812e29, 0xd5d0c2][i % 3],
+      ),
+    )
+  })
+  lanes.forEach((lane, i) => {
+    for (let k = 0; k < 3; k++) {
+      const distance = lane.length - [23 + i * 2, 82, 285][k]
+      const { p, yaw } = sample(lane, distance)
+      const car = vehicle(
+        scene,
+        sim,
+        R,
+        (i + k) % 3,
+        p.x,
+        p.z,
+        yaw,
+        pick([0x297487, 0xeab340, 0xefefeb, 0x752344]),
+        true,
+      )
+      Object.assign(car, { lane, distance })
+      cars.push(car)
+    }
+  })
+  const patrol = cars.find(
+    (c) => c.route && c.type === 1 && c.distance > c.lane.length - 38,
+  )
   patrol.patrol = true
   const stripe = standard(0x151d28)
   mesh(patrol.g, box, stripe, 0, 1.063, 0, 1.29, 0.08, 0.225)
@@ -77,8 +94,8 @@ export function traffic(scene, sim, R, s) {
     logo.rotation.y = (j * Math.PI) / 2
     return lamp
   })
-  for (let x of [-48, 0, 48])
-    for (let z of [-48, 0, 48])
+  for (let x of [0])
+    for (let z of [0])
       for (let k = 0; k < 4; k++) {
         const a = (k * Math.PI) / 2
         function at(u, v, y) {
@@ -162,9 +179,11 @@ export function traffic(scene, sim, R, s) {
       const t = phase(Math.floor(i / 3))
       m.emissiveIntensity = i % 3 === (t < 8 ? 2 : t < 10 ? 1 : 0) ? 3 : 0
     })
+    // Reserve the junction through a turn, including the crosswalk.
+    let crossing = cars.find((c) => c.route && c.turn && c.hp)
     for (const car of cars) {
       const { g, body, yaw } = car
-      g.visible = p.distanceToSquared(g.position) < 8100 || !car.route
+      g.visible = p.distanceToSquared(g.position) < 12544
       if (!car.route) continue
       const f = heading(yaw),
         axis = Math.abs(f.x) > 0.5 ? 1 : 0
@@ -191,17 +210,18 @@ export function traffic(scene, sim, R, s) {
         patrol.g.position.distanceToSquared(here) < 100
       )
         target = Math.min(target, 4)
-      for (let k of [-48, 0, 48]) {
-        const dist = (k - (axis ? here.x : here.z)) * (axis ? f.x : f.z)
-        if (
-          !car.turn &&
-          dist > 9 &&
-          dist < 19 &&
-          phase(axis) >= 8 &&
-          Math.abs(axis ? here.z : here.x) < 90
-        )
-          target = Math.min(target, (dist - 9.6) * 1.6)
-      }
+      const left = car.lane.length - car.distance
+      if (
+        !car.turn &&
+        left > 1.8 &&
+        left < 15 &&
+        phase(axis) >= 8 &&
+        !responding
+      )
+        target = Math.min(target, (left - 3.7) * 1.6)
+      if (!car.turn && left < 14 && left > 0 && crossing && crossing !== car)
+        target = Math.min(target, (left - 3.7) * 1.65)
+      if (responding && here.distanceTo(trafficState.lastKnown) < 12) target = 3
       for (const other of [
         p,
         ...cars.filter((c) => c !== car).map((c) => c.g.position),
@@ -215,8 +235,30 @@ export function traffic(scene, sim, R, s) {
         )
           target = Math.min(target, (ahead - (other === p ? 3.4 : 5.3)) * 1.75)
       }
-      if (!car.turn) car.turn = approach(here, f, responding ? p : null)
-      if (car.turn) target = Math.min(target, 6)
+      if (!car.turn && left <= 0) {
+        let targetRoad = null
+        if (responding) {
+          // Estimate along-road cost from the junction instead of cutting across water.
+          let best = Infinity
+          for (const lane of lanes) {
+            if (lane.start.distanceTo(here) < 5) continue
+            for (let i = 0; i < lane.curve.points.length; i += 4) {
+              const cost =
+                lane.curve.points[i].distanceTo(trafficState.lastKnown) * 6 +
+                2.6 * i
+              if (cost < best) {
+                best = cost
+                targetRoad = lane.start
+              }
+            }
+          }
+        }
+        car.turn = approach(here, f, targetRoad)
+      }
+      if (car.turn) {
+        crossing = car
+        target = Math.min(target, 6)
+      }
       if (!car.hp) target = 0
       car.braking = target < car.speed - 0.2
       car.speed = damp(car.speed, Math.max(0, target), car.braking ? 9 : 2, dt)
@@ -224,8 +266,22 @@ export function traffic(scene, sim, R, s) {
         const { position, rotation } = advance(car.turn, car.speed * dt)
         here.copy(position)
         body.setNextKinematicRotation(rotation)
-        if (car.turn.t === 1) car.turn = null
-      } else here.addScaledVector(f, car.speed * dt)
+        if (car.turn.t === 1) {
+          car.lane = laneAt(car.turn.end)
+          car.distance = 0
+          car.turn = null
+        }
+      } else {
+        car.distance = Math.min(car.lane.length, car.distance + car.speed * dt)
+        const { p, yaw } = sample(car.lane, car.distance)
+        here.copy(p)
+        body.setNextKinematicRotation({
+          x: 0,
+          y: Math.sin(yaw / 2),
+          z: 0,
+          w: Math.cos(yaw / 2),
+        })
+      }
       body.setNextKinematicTranslation(here)
     }
     for (const npc of people) {

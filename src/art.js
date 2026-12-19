@@ -194,8 +194,11 @@ const temp = new T.Object3D()
 export class Scenery {
   batches = new Map()
   plain = standard(0xffffff)
-  plaster = grain(70, 0.24)
-  asphalt = grain(135, 0.33)
+  plaster = finish('white_plaster_02', 0.24)
+  paving = finish('asphalt_04', 0.21)
+  roof = finish('roof_tiles_14', 0.22)
+  wood = finish('laminate_floor_02', 0.22)
+  asphalt = finish('asphalt_02', 0.16)
   steel = standard(0xffffff, { metalness: 0.52, roughness: 0.48 })
   window = standard(0xffffff, {
     roughness: 0.2,
@@ -280,4 +283,23 @@ export class Scenery {
     }
     this.batches.clear()
   }
+}
+
+const textures = new Map()
+export function photo(name) {
+  if (!textures.has(name)) {
+    const map = new T.TextureLoader().load(
+      import.meta.env.BASE_URL + 'media/' + name + '.webp',
+    )
+    map.wrapS = map.wrapT = T.RepeatWrapping
+    if (name !== 'normal') map.colorSpace = T.SRGBColorSpace
+    map.anisotropy = 4
+    textures.set(name, map)
+  }
+  return textures.get(name)
+}
+function finish(name, scale) {
+  const m = grain(35, scale)
+  m.map = photo(name)
+  return m
 }

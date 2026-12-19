@@ -45,6 +45,19 @@ for (let k = 0; k < 5; k++)
     )
   }
 const wheel = wheels.bake()
+const classic = new Parts()
+for (const [d, w, col] of [
+  [0.72, 0.238, 0x171517],
+  [0.609, 0.245, 0xe8e1d3],
+  [0.47, 0.25, 0x272626],
+  [0.442, 0.258, 0x969995],
+  [0.38, 0.267, 0x34373b],
+  [0.348, 0.278, 0xcacbc6],
+  [0.18, 0.288, 0x777981],
+  [0.118, 0.295, 0xece1cb],
+])
+  classic.add(tire, col, 0, 0, 0, d, w, d, 0, 0, Math.PI / 2)
+const whitewall = classic.bake()
 export function vehicle(scene, sim, R, type, x, z, yaw, color, route) {
   const g = new T.Group()
   scene.add(g)
@@ -74,6 +87,8 @@ export function vehicle(scene, sim, R, type, x, z, yaw, color, route) {
       side: T.DoubleSide,
       depthWrite: false,
     })
+  const chrome = standard(0xede7db, { roughness: 0.15, metalness: 0.79 })
+  const cream = standard(0xffeacc, { roughness: 0.29, metalness: 0.21 })
   const brake = standard(0xdb1024, { emissive: 0xff0811 }),
     light = standard(0xfffee6, { emissive: 0xffe6be })
   const add = (mat, x, y, z, w, H, d, geo = box) =>
@@ -138,7 +153,7 @@ export function vehicle(scene, sim, R, type, x, z, yaw, color, route) {
     tail = suv ? 1.91 : 1.69
   const roof = 0.37 + h
   add(
-    paint,
+    type ? paint : cream,
     0,
     roof,
     (front + back) / 2,
@@ -189,7 +204,12 @@ export function vehicle(scene, sim, R, type, x, z, yaw, color, route) {
   ]) {
     pane(g, base(-1, low), base(1, low), top(1, high), top(-1, high))
     for (const j of [-1, 1])
-      pillar(base(j, low), top(j, high), low === tail ? 0.149 : 0.088, paint)
+      pillar(
+        base(j, low),
+        top(j, high),
+        low === tail ? 0.149 : 0.088,
+        type ? paint : chrome,
+      )
   }
   trim.box(0x141925, 0, 0.395, 0.173, 1.745, 0.045, 2.72)
   trim.box(0x262d33, 0, 0.494, -0.89, 1.66, 0.18, 0.34)
@@ -236,12 +256,41 @@ export function vehicle(scene, sim, R, type, x, z, yaw, color, route) {
     trim.box(0x151621, j * 0.48, 0.486, 0.53, 0.56, 0.39, 0.18)
     trim.box(0x161b22, j * 0.48, 0.705, 0.56, 0.32, 0.195, 0.15)
     trim.box(0x17181d, j * 0.6, -0.13, 2.29, 0.32, 0.11, 0.08)
+    if (!type) {
+      add(chrome, j * 0.898, 0.368, 0.17, 0.046, 0.046, 3.02, bodyShape)
+      add(
+        chrome,
+        j * 0.915,
+        0.357,
+        1.88,
+        0.14,
+        0.116,
+        0.74,
+        bodyShape,
+      ).rotation.x = -0.17
+      add(chrome, j * 0.798, 0.214, 2.218, 0.25, 0.25, 0.167, ball)
+      add(brake, j * 0.798, 0.214, 2.285, 0.181, 0.181, 0.125, ball)
+      add(chrome, j * 0.755, 0.104, -2.225, 0.29, 0.29, 0.16, ball)
+      add(light, j * 0.755, 0.104, -2.279, 0.228, 0.228, 0.14, ball)
+      add(cream, j * 0.999, -0.022, 0, 0.035, 0.345, 1.91, bodyShape)
+      add(chrome, j * 1.024, 0.16, 0, 0.032, 0.038, 1.98)
+      for (const end of [-1, 1]) {
+        add(chrome, j * 0.62, -0.095, 2.316 * end, 0.09, 0.21, 0.09, bodyShape)
+      }
+      continue
+    }
     add(brake, j * 0.56, 0.225, 2.261, 0.52, 0.065, 0.033, bodyShape)
     add(light, j * 0.555, 0.106, -2.261, 0.52, 0.066, 0.038, bodyShape)
   }
   trim.box(0x16171e, 0, -0.061, -2.25, 1.47, 0.165, 0.06)
-  trim.box(0x202029, 0, 0.219, 2.25, 1.66, 0.139, 0.03)
-  if (!type) trim.box(0x17191c, 0, 0.409, 2.12, 1.76, 0.038, 0.18)
+  if (type) trim.box(0x202029, 0, 0.219, 2.25, 1.66, 0.139, 0.03)
+  if (!type) {
+    for (const j of [-1, 1])
+      add(chrome, 0, -0.14, 2.255 * j, 1.95, 0.123, 0.17, bodyShape)
+    for (let i = 0; i < 5; i++)
+      add(chrome, 0, -0.08 + i * 0.043, -2.286, 1.16, 0.019, 0.025)
+    add(chrome, 0, 0.201, 2.266, 1.48, 0.033, 0.025)
+  }
   mesh(g, trim.bake(), colored)
   add(
     standard(0xffffff, { map: signTexture('MARLIN', '#fff7cc', '#18222a', 3) }),
@@ -254,8 +303,9 @@ export function vehicle(scene, sim, R, type, x, z, yaw, color, route) {
     flat,
   )
   // Collapse fixed panels while leaving the driver door, wheels and occupants independent.
-  for (const material of [paint, glass, dark, light, brake]) {
+  for (const material of [paint, glass, dark, light, brake, chrome, cream]) {
     const panels = g.children.filter((m) => m.material === material)
+    if (!panels.length) continue
     const geometry = mergeGeometries(
       panels.map((m) => {
         m.updateMatrix()
@@ -304,7 +354,7 @@ export function vehicle(scene, sim, R, type, x, z, yaw, color, route) {
       controller.setWheelSuspensionCompression(i, 4)
       controller.setWheelSuspensionRelaxation(i, 5)
       controller.setWheelMaxSuspensionForce(i, 18000)
-      tires.push(mesh(g, wheel, colored, x, -0.24, z))
+      tires.push(mesh(g, type ? wheel : whitewall, colored, x, -0.24, z))
     }
   let steer = 0
   return {

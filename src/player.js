@@ -1,3 +1,4 @@
+import { cast } from './actors.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import * as T from 'three'
 import {
@@ -50,6 +51,8 @@ const shin = contour([
 ])
 const rounded = new RoundedBoxGeometry(1, 1, 1, 2, 0.22)
 export function person(scene, shirt = 0x192235, hero = false, police = false) {
+  const actor = cast(scene, shirt, hero, police)
+  if (actor) return actor
   const g = new T.Group()
   scene.add(g)
   const skin = standard(0xb36e4e),
@@ -174,7 +177,8 @@ export function player(scene, sim, R) {
   ctrl.enableAutostep(0.24, 0.15, false)
   ctrl.enableSnapToGround(0.27)
   const vel = V()
-  let grounded = true
+  let grounded = true,
+    stride = 0
   return {
     actor,
     body,
@@ -183,9 +187,9 @@ export function player(scene, sim, R) {
       const move = V(input.x, 0, -input.y)
         .clampLength(0, 1)
         .applyAxisAngle(V(0, 1, 0), yaw)
-        .multiplyScalar(input.fast ? 7 : 3.4)
-      vel.x = damp(vel.x, move.x, 15, dt)
-      vel.z = damp(vel.z, move.z, 15, dt)
+        .multiplyScalar(input.fast ? 6.35 : 2.1)
+      vel.x = damp(vel.x, move.x, 9, dt)
+      vel.z = damp(vel.z, move.z, 9, dt)
       if (move.lengthSq() > 0.01)
         actor.rotation.y = turn(
           actor.rotation.y,
@@ -201,7 +205,16 @@ export function player(scene, sim, R) {
       body.setNextKinematicTranslation(next)
       actor.position.copy(next)
       actor.position.y -= 0.92
-      actor.animate(dt, Math.hypot(vel.x, vel.z), !grounded)
+      const movement = ctrl.computedMovement()
+      const distance = Math.hypot(movement.x, movement.z)
+      if (grounded) {
+        stride += distance
+        if (stride > (input.fast ? 1.38 : 0.81)) {
+          stride = 0
+          this.footstep?.()
+        }
+      }
+      actor.animate(dt, distance / dt, !grounded)
     },
   }
 }

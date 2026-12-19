@@ -1,6 +1,6 @@
 # County Roam — Marlin County
 
-A compact single-player free-roam game built with Three.js, Rapier 3D and Vite. You start beside a red Veloce GT in Pelican Key. Head north across the lights for Bayview or follow the outside roads for the coastal highway. The minimap marks Palm Mart ($), Keys Auto (G) and Bay House (H).
+A compact single-player free-roam game built with Three.js, Rapier 3D and Vite. You start beside a gold and cream Veloce GT in Pelican Key. Follow either coastal loop across the bridges and back to the downtown lights. The minimap marks Palm Mart ($), Keys Auto (G) and Bay House (H).
 
 ## Run
 
@@ -28,9 +28,17 @@ Run `npm test` for vehicle geometry, driving, combat, routes and audio tests and
 ## Implementation
 
 - `main.js` handles the fixed 60 Hz physics loop, camera, HUD and seat changes.
-- `art.js`, `world.js` and `interiors.js` build the geometry, map, furniture and door collisions.
-- `player.js`, `vehicle.js` and `traffic.js` manage the articulated characters, suspension, road signals, lane traffic and pedestrians.
-- `combat.js` manages health, aiming, damage and police pursuit. `routes.js` plans lane turns.
+- `art.js`, `coast.js`, `county.js`, `world.js` and `interiors.js` build the geometry, map, furniture and door collisions.
+- `actors.js`, `player.js`, `vehicle.js` and `traffic.js` manage the articulated characters, suspension, road signals, lane traffic and pedestrians.
+- `combat.js` and `dispatch.js` manage health, aiming, damage and police pursuit. `routes.js` plans lane turns.
 - `controls.js` handles pointer input, keyboard and audio. `lighting.js` handles the sky and day cycle.
 
-Rendering uses a 1.25 pixel ratio ceiling with adaptive downscaling, instanced scenery, pedestrian detail reduction and a local 1024² shadow map. Physics ticks and displayed frame rate are separate. Test sustained frame rate and heat on target hardware, particularly in the central intersection and at night. The world has a fixed boundary. Ambient cars take turns at junctions, yield to pedestrians and slow near a responding patrol. Officers pursue on foot and the patrol car chooses streets toward the player while alerted. The game has no persistence or missions.
+Rendering uses a 1.25 pixel ratio ceiling with adaptive downscaling, instanced scenery, pedestrian detail reduction and a local 1024² shadow map. Physics ticks and displayed frame rate are separate. Test sustained frame rate and heat on target hardware, particularly in the central intersection and at night. The world has a fixed boundary. Ambient cars take turns at junctions, yield to pedestrians and slow near a responding patrol. Officers pursue on foot and the patrol car chooses streets toward the last confirmed location while alerted. The game has no persistence or missions.
+
+## Local services and police
+
+At Palm Mart, approach the counter to restore lost health. Rest near the Bay House sofa to advance six hours and heal while clear of police. Bring a damaged car within 13 metres of Keys Auto and walk to the red workbench for repairs.
+
+Civilians report incidents after a delay. Gunfire can carry through cover. Police sightings update the red search area on the map. Break sight and move away from that area. Changing cars unseen speeds up the countdown after two seconds. Each countdown removes one star. Higher alerts bring faster reinforcements.
+
+See [asset credits](CREDITS.md) for the bundled art sources.

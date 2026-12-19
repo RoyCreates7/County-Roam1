@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { Scenery, orb, random, pick, local, colored, mesh } from './art'
 import { interiors } from './interiors'
-export const roads = [-96, -48, 0, 48, 96]
+import { coast } from './coast.js'
 export function world(scene, sim, R) {
   const s = new Scenery(scene),
     pi = Math.PI
@@ -13,29 +13,7 @@ export function world(scene, sim, R) {
     )
   }
   const b = (...a) => s.block(...a)
-  b(0x91ae54, 0, -0.26, 0, 230, 0.5, 230, 0, s.plaster, false)
-  solid(0, -0.51, 0, 230, 1, 230)
-  b(0x28b4be, 0, -1, 0, 900, 1, 900, 0, s.asphalt, false)
   const white = 0xfff6db
-  for (let a of [0, pi / 2])
-    for (let i of roads) {
-      function line(c, x, z, w, d, y = 0.013, m = s.plain) {
-        const [u, v] = local(0, 0, a, i + x, z)
-        b(c, u, y - 0.01, v, w, 0.02, d, a, m, false)
-      }
-      line(0x504f50, 0, 0, 12, 204, a ? 0.003 : 0.005, s.asphalt)
-      for (let k of [-72, -24, 24, 72])
-        for (let j of [-1, 1]) {
-          line(0xffbd37, 0.15 * j, k, 0.105, 35)
-          line(white, 5.72 * j, k, 0.13, 35)
-          for (let l = -12; l <= 12; l += 6)
-            line(white, 3.52 * j, k + l, 0.11, 2.7)
-          if (Math.abs(i) < 90) {
-            for (let l = -5; l <= 5; l++) line(white, l, k + j * 16, 0.5, 2.35)
-            line(white, -j * 2.85, k + j * 14, 5.4, 0.32)
-          }
-        }
-    }
   // Build a feathered palm once. Each leaflet uses two triangles and shares the trunk's shadow pass.
   const verts = [],
     colors = []
@@ -90,64 +68,10 @@ export function world(scene, sim, R) {
     s.put(crown, 0xffffff, x, h, z, 1, 1, 1, random() * 6, foliage)
     solid(x, h / 2, z, 0.34, h, 0.34)
   }
-  for (let side of [-1, 1])
-    for (let a of [0, pi / 2]) {
-      const [u, v] = local(0, 0, a, 104 * side, 0)
-      solid(u, 0.4, v, 0.2, 0.8, 206, a)
-      b(0xafbec1, u, 0.67, v, 0.16, 0.27, 206, a, s.steel)
-      for (let k = -102; k <= 102; k += 4)
-        b(
-          0x596062,
-          ...[u + k * Math.sin(a), 0.35, v + k * Math.cos(a)],
-          0.14,
-          0.7,
-          0.14,
-        )
-    }
-  for (let x of [-72, -24, 24, 72])
-    for (let z of [-72, -24, 24, 72]) {
-      if (Math.abs(x) > 50 || Math.abs(z) > 50) {
-        for (let n = 0; n < 18; n++) {
-          const u = x + random() * 30 - 15,
-            v = z + random() * 30 - 15,
-            r = random() * 4 + 1
-          s.put(
-            orb,
-            pick([0x467643, 0x658833, 0x779735]),
-            u,
-            r * 0.33,
-            v,
-            r * 1.6,
-            r,
-            r * 1.4,
-            random() * 6,
-          )
-          if (n % 5 === 0) palm(u, v)
-        }
-        const m = mesh(
-          scene,
-          new T.SphereGeometry(1, 14, 8),
-          s.plain.clone(),
-          x,
-          -0.6,
-          z,
-          17,
-          4,
-          17,
-        )
-        m.material.color.set(0x90ab55)
-        const g = m.geometry.clone()
-        m.updateMatrix()
-        g.applyMatrix4(m.matrix)
-        sim.createCollider(
-          R.ColliderDesc.trimesh(
-            g.attributes.position.array,
-            new Uint32Array(g.index.array),
-          ),
-        )
-        continue
-      }
-      b(0xbab7b2, x, 0.034, z, 36, 0.09, 36, 0, s.plaster, false)
+  coast(scene, sim, R, s, solid, palm)
+  for (let x of [-24, 24])
+    for (let z of [-24, 24]) {
+      b(0xeee6d7, x, 0.034, z, 36, 0.09, 36, 0, s.paving, false)
       solid(x, 0, z, 36, 0.15, 36)
       for (let t = -15; t <= 15; t += 3)
         for (let j of [-1, 1]) {
@@ -284,7 +208,7 @@ export function world(scene, sim, R) {
     if (!name) {
       for (let j of [-1, 1])
         b(
-          0x885644,
+          0xffffff,
           x,
           h + 0.64,
           z + j * 2.4,
@@ -292,7 +216,7 @@ export function world(scene, sim, R) {
           0.23,
           5.3,
           0,
-          s.plain,
+          s.roof,
           true,
           j * 0.29,
         )

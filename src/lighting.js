@@ -1,3 +1,4 @@
+import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
 import * as T from 'three'
 import { V, clamp, canvasTexture } from './art'
 export function lighting(scene, s) {
@@ -16,7 +17,7 @@ export function lighting(scene, s) {
   })
   sun.shadow.normalBias = 0.021
   sun.shadow.bias = -0.0003
-  scene.fog = new T.FogExp2(0xffecd5, 0.009)
+  scene.fog = new T.FogExp2(0xffecd5, 0.0058)
   const env = canvasTexture(256, 128, (c) => {
     const g = c.createLinearGradient(0, 0, 0, 128)
     ;['#6acaff', '#fff', '#667484', '#333'].forEach((v, i) =>
@@ -33,6 +34,11 @@ export function lighting(scene, s) {
   })
   env.mapping = T.EquirectangularReflectionMapping
   scene.environment = env
+  new HDRLoader().load(import.meta.env.BASE_URL + 'media/sky.hdr', (t) => {
+    t.mapping = T.EquirectangularReflectionMapping
+    scene.environment = t
+    env.dispose()
+  })
   // Pool the street lighting into a single instanced set of additive decals.
   const poolTex = canvasTexture(64, 64, (c) => {
     const g = c.createRadialGradient(32, 32, 0, 32, 32, 32)

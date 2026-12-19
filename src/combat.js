@@ -1,3 +1,4 @@
+import { dispatchState } from './dispatch.js'
 import * as T from 'three'
 import { V, box, mesh, standard, heading } from './art.js'
 import { person } from './player.js'
@@ -31,7 +32,8 @@ export function combat(scene, sim, R, hero, ai, camera, input, sound) {
     slot = 0,
     cooldown = 0,
     stars = 0,
-    search = 0,
+    radio = dispatchState(ai),
+    currentCar,
     dispatch = 0,
     flash = 0,
     hurt = 0,
@@ -66,11 +68,27 @@ export function combat(scene, sim, R, hero, ai, camera, input, sound) {
       wheel.showModal()
     }
   }
-  function report(level) {
-    stars = Math.min(5, Math.max(stars, level))
-    search = 12
-    reinforcement = true
-    ai.alert = stars
+  function report(level, loud = false, official = false) {
+    const p = currentCar?.g.position || hero.actor.position
+    const goal = p.clone().add(V(0, currentCar?.body ? 0.5 : 1.35, 0))
+    let delay = Infinity
+    for (const w of [...cops, ...ai.people, ...ai.cars]) {
+      if (w.hp <= 0 || (w.body && !w.route)) continue
+      const d = w.g.position.distanceTo(p)
+      if (d > 48) continue
+      if (loud && d < 34) delay = Math.min(delay, 1.65)
+      if (
+        d < 32 &&
+        sight(
+          w.g.position.clone().add(V(0, w.body ? 0.5 : 1.4, 0)),
+          goal,
+          w.body || currentCar?.body,
+        )
+      )
+        delay = Math.min(delay, w.police || w.patrol ? 0 : 0.7)
+    }
+    if (official) delay = 0
+    if (isFinite(delay)) radio.call(level, p, currentCar, delay)
   }
   function hit(n, amount) {
     n.hp = Math.max(0, n.hp - amount)
@@ -179,7 +197,7 @@ export function combat(scene, sim, R, hero, ai, camera, input, sound) {
         vehicle.panic = 4
       }
     }
-    report(1)
+    report(1, true)
     if (target) {
       if (target.body) {
         target.driverHp -= w.damage
@@ -200,6 +218,8 @@ export function combat(scene, sim, R, hero, ai, camera, input, sound) {
           : target.hp === 0
             ? stars + 1
             : 2,
+        true,
+        target.police || target.patrol,
       )
     }
     $('aim').classList.toggle('hit', !!target || !!impact?.collider.parent())
@@ -214,21 +234,32 @@ export function combat(scene, sim, R, hero, ai, camera, input, sound) {
     for (let i = 0; i < 16; i++) {
       const dir = heading(angle + i * 0.75),
         at = p.clone().addScaledVector(dir, 18 + (i % 6))
-      if (Math.max(Math.abs(at.x), Math.abs(at.z)) > 101) continue
+      const view = at
+        .clone()
+        .add(V(0, 1, 0))
+        .project(camera)
+      if (
+        at.distanceTo(camera.position) < 16 ||
+        (view.z < 1 &&
+          view.z > -1 &&
+          Math.abs(view.x) < 1.12 &&
+          Math.abs(view.y) < 1.25)
+      )
+        continue
       const floor = sim.castRay(
         new R.Ray(V(at.x, 6, at.z), V(0, -1, 0)),
         7,
         true,
         R.QueryFilterFlags.ONLY_FIXED,
       )
-      if (!floor || floor.timeOfImpact < 5.6) continue
-      at.y = 6.02 - floor.timeOfImpact
-      if (!sight(at.clone().add(V(0, 1, 0)), p.clone().add(V(0, 1, 0))))
+      if (!floor || floor.timeOfImpact < 5.6 || floor.timeOfImpact > 6.3)
         continue
+      at.y = 6.02 - floor.timeOfImpact
+
       const g = reserve.pop() || person(scene, 0x13283e, false, true)
       g.visible = true
       g.rotation.set(0, 0, 0)
-      g.gun.visible = true
+      g.gun.visible = stars > 1
       if (!g.parent) scene.add(g)
       g.position.copy(at)
       cops.push({ g, police: true, hp: 110, delay: 1.8 })
@@ -236,6 +267,7 @@ export function combat(scene, sim, R, hero, ai, camera, input, sound) {
     }
   }
   function tick(dt, p, car, transition) {
+    currentCar = car
     cooldown -= dt
     flash -= dt
     hurt -= dt
@@ -274,7 +306,7 @@ export function combat(scene, sim, R, hero, ai, camera, input, sound) {
         )
           continue
         hit(n, 120)
-        if (c === car) report(n.police ? 3 : 2)
+        if (c === car) report(n.police ? 3 : 2, false, n.police)
         break
       }
     }
@@ -285,22 +317,48 @@ export function combat(scene, sim, R, hero, ai, camera, input, sound) {
           break
         }
       }
-    if (!stars) return
+    const unit = ai.cars.find((c) => c.patrol && c.route && c.hp)
+    let seen = false
+    if ((stars || radio.status) && unit && unit.g.position.distanceTo(p) < 42) {
+      const eye = unit.g.position.clone().add(V(0, 0.58, 0))
+      const goal = p.clone().add(V(0, car ? 0.46 : 1.3, 0))
+      const ray = goal.clone().sub(eye)
+      const obstruction = sim.castRay(
+        new R.Ray(eye, ray.clone().normalize()),
+        ray.length(),
+        true,
+        undefined,
+        undefined,
+        hero.col,
+        unit.body,
+      )
+      seen =
+        !obstruction ||
+        (!!car && obstruction.collider.parent()?.handle === car.body.handle)
+    }
+    if (!stars) {
+      radio.update(dt, p, car, seen)
+      stars = ai.alert
+      reinforcement = !!stars
+      $('wanted').hidden = !radio.status
+      $('wanted').textContent = radio.status
+      return
+    }
     if (
       reinforcement &&
       dispatch <= 0 &&
       cops.filter((c) => c.hp > 0).length < Math.min(4, stars + 1)
     ) {
-      spawn(p)
-      dispatch = 3
+      spawn(ai.lastKnown)
+      dispatch = 4.5 - stars * 0.55
       reinforcement = false
     }
-    let seen = false
+
     for (let i = cops.length - 1; i >= 0; i--) {
       const cop = cops[i],
         g = cop.g,
         dist = p.distanceTo(g.position)
-      if (dist > 65 || cop.fade < 0) {
+      if (g.position.distanceTo(ai.lastKnown) > 85 || cop.fade < 0) {
         scene.remove(g)
         reserve.push(g)
         cops.splice(i, 1)
@@ -311,12 +369,27 @@ export function combat(scene, sim, R, hero, ai, camera, input, sound) {
         goal = p.clone().add(V(0, car ? 0.36 : 1.1, 0))
       const clear = dist < 32 && sight(start, goal, car?.body)
       seen ||= clear
+      if (!clear) {
+        if (
+          !cop.waypoint ||
+          cop.waypoint.distanceTo(g.position) < 2 ||
+          cop.waypoint.distanceTo(ai.lastKnown) > 16
+        ) {
+          cop.waypoint = ai.lastKnown.clone()
+          if (g.position.distanceTo(ai.lastKnown) < 10)
+            cop.waypoint.addScaledVector(
+              heading(Math.random() * 6.28),
+              5 + Math.random() * 9,
+            )
+        }
+        goal.copy(cop.waypoint)
+      } else cop.waypoint = null
       const dir = goal.clone().sub(start)
       dir.y = 0
       dir.normalize()
       g.rotation.y = Math.atan2(-dir.x, -dir.z)
       let speed = 0
-      if (!clear || dist > 10) {
+      if (!clear || dist > (stars === 1 ? 1.8 : 10)) {
         for (const angle of [0, 1, -1, 1.57, -1.57]) {
           const v = dir.clone().applyAxisAngle(V(0, 1, 0), angle)
           if (sim.castRay(new R.Ray(start, v), 0.64, true)) continue
@@ -335,10 +408,11 @@ export function combat(scene, sim, R, hero, ai, camera, input, sound) {
         }
       }
       g.animate(dt, speed)
-      g.aim(0, 1)
+      g.gun.visible = stars > 1
+      if (stars > 1) g.aim(0, 1)
       cop.delay -= dt
-      if (clear && dist < 17 && cop.delay <= 0) {
-        sound.shot?.(1)
+      if (clear && dist < (stars === 1 ? 2.4 : 17) && cop.delay <= 0) {
+        if (stars > 1) sound.shot?.(1)
         cop.delay = 2.35
         if (car) {
           car.hp = Math.max(0, car.hp - 22)
@@ -346,17 +420,11 @@ export function combat(scene, sim, R, hero, ai, camera, input, sound) {
         } else damage(5 + stars)
       }
     }
-    if (!seen) {
-      search -= dt
-      if (search < 11.8) reinforcement = false
-    } else {
-      search = 12
-      reinforcement = true
-    }
-    if (search <= 0) {
-      stars--
-      search = 6
-      ai.alert = stars
+    radio.update(dt, p, car, seen)
+    reinforcement =
+      seen || ai.alert > stars || (ai.alert >= 3 && cops.length < 2)
+    stars = ai.alert
+    {
       if (!stars) {
         reinforcement = false
         for (const n of cops) {
@@ -367,11 +435,18 @@ export function combat(scene, sim, R, hero, ai, camera, input, sound) {
       }
     }
     $('wanted').hidden = !stars
-    $('wanted').textContent = '★'.repeat(stars)
+    $('wanted').textContent = '★'.repeat(stars) + ' ' + radio.status
     $('wanted').style.opacity = seen ? '1' : '.65'
   }
   return {
     tick,
+    heal() {
+      if (hero.hp > 0) {
+        hero.hp = 100
+        life.style.width = '100%'
+        life.style.background = ''
+      }
+    },
     report,
     toggle,
     equip,

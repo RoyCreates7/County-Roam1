@@ -32,3 +32,20 @@ test('patrol takes the lane toward a reported incident', () => {
   const turn = approach(V(2, 0.6, 7), V(0, 0, -1), V(42, 0, 1))
   assert.deepEqual(turn.end.toArray(), [7, 0.6, 2])
 })
+import { lanes, laneAt, sample } from '../src/county.js'
+test('coastal lanes connect at the stop lines and remain continuous for a full circuit', () => {
+  for (const lane of lanes) {
+    let prev = sample(lane, 0).p
+    for (let d = 0.5; d < lane.length; d += 0.5) {
+      const { p } = sample(lane, d)
+      assert.ok(p.distanceTo(prev) < 0.55)
+      prev = p
+    }
+    const { p, f } = sample(lane, lane.length)
+    for (const next of lanes) {
+      const turn = approach(p, f, next.start)
+      assert.ok(turn)
+      assert.ok(laneAt(turn.end))
+    }
+  }
+})

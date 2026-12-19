@@ -1,9 +1,11 @@
+import { loadCast } from './actors.js'
 import './style.css'
 import { combat } from './combat.js'
 import * as T from 'three'
 import R from '@dimforge/rapier3d-compat'
 import { V, turn, heading, local } from './art'
-import { world, roads } from './world'
+import { roads, islands, radius } from './county.js'
+import { world } from './world'
 import { lighting } from './lighting'
 import { controls, engine } from './controls'
 import { player } from './player'
@@ -11,7 +13,7 @@ import { traffic } from './traffic'
 import { models } from './vehicle'
 const $ = (id) => document.getElementById(id)
 async function start() {
-  await R.init()
+  await Promise.all([R.init(), loadCast().catch(console.warn)])
   const renderer = new T.WebGLRenderer({
     antialias: true,
     powerPreference: 'high-performance',
@@ -51,6 +53,7 @@ async function start() {
     if (!car && !transition && !dialog.open) fight.toggle()
   })
   const fight = combat(scene, sim, R, hero, ai, camera, input, sound)
+  hero.footstep = () => sound.step?.()
   const focus = V(-7.85, 1.3, 18)
   function pause() {
     if (!hero.hp) return
@@ -83,6 +86,11 @@ async function start() {
     if (transition || dialog.open || wheel.open) return
     if (car && Math.abs(car.speed) > 2) return
     if (!car && !near) return
+    if (!car && near.use) {
+      near.use()
+      near = null
+      return
+    }
     if (!car && near.pos) {
       near.open = !near.open
       return
@@ -123,7 +131,7 @@ async function start() {
     if (!car) {
       fight.equip(0)
       if (!c.claimed) {
-        if (c.route || c.patrol) fight.report(c.patrol ? 3 : 2)
+        if (c.route || c.patrol) fight.report(c.patrol ? 3 : 2, false, c.patrol)
         c.claimed = true
       }
     }
@@ -147,6 +155,29 @@ async function start() {
   function step(dt) {
     input.read()
     const pos = car ? car.g.position : hero.actor.position
+    for (const entity of [...ai.cars, hero]) {
+      if (entity === hero && car) continue
+      const q = entity.body.translation()
+      if (q.y > -0.84) continue
+      let nearest = roads[0][0].p,
+        best = Infinity
+      for (const road of roads)
+        for (const { p } of road) {
+          const d = (p.x - q.x) ** 2 + (p.z - q.z) ** 2
+          if (d < best) {
+            best = d
+            nearest = p
+          }
+        }
+      const reset = nearest.clone().add(V(0, 1.1, 0))
+      entity.body.setTranslation(reset, true)
+      if (entity === hero) entity.body.setNextKinematicTranslation(reset)
+      else {
+        entity.body.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true)
+        entity.body.setLinvel(V(), true)
+        entity.body.setAngvel(V(), true)
+      }
+    }
     ai.tick(dt, pos)
 
     for (const d of doors) {
@@ -204,11 +235,21 @@ async function start() {
         input.jump = false
       }
     }
-    if (car && performance.now() - input.last > 1400)
-      input.yaw = turn(input.yaw, car.yaw, 4, dt)
+    if (car && performance.now() - input.last > 1400) {
+      const speed = Math.abs(car.speed)
+      if (speed > 0.55)
+        input.yaw = turn(
+          input.yaw,
+          car.yaw,
+          2.45 + Math.min(1.7, speed * 0.072),
+          dt,
+        )
+      input.pitch = T.MathUtils.damp(input.pitch, 0.215, 2, dt)
+    }
     time = (time + dt / 45) % 24
   }
-  let hudElapsed = 1
+  let hudElapsed = 1,
+    chase = 0
   function draw(dt) {
     const p = car ? car.g.position : hero.actor.position
     night = light(time, p)
@@ -218,32 +259,45 @@ async function start() {
       beam.position.y += 0.35
       beam.target.position.copy(p).addScaledVector(heading(car.yaw), 14)
     }
-    focus.lerp(
-      V()
-        .copy(p)
-        .add(V(0, car ? 1.04 : 1.24, 0)),
-      1 - Math.exp(-12 * dt),
-    )
+    const portrait = camera.aspect < 1
+    const speed = Math.abs(car?.speed || 0)
+    const cruising = Math.min(1, speed / 30)
+    chase = T.MathUtils.damp(chase, car ? 1 : 0, 5, dt)
+    const fov =
+      (portrait ? 70 : 54) + cruising * 6 - (fight.selected && !car ? 7 : 0)
+    camera.fov = T.MathUtils.damp(camera.fov, fov, 6, dt)
+    camera.updateProjectionMatrix()
+    const subject = p.clone().add(V(0, car ? 1.27 : 1.37, 0))
+    if (car)
+      subject.addScaledVector(heading(car.yaw), Math.min(2, speed * 0.085))
+    focus.lerp(subject, 1 - Math.exp(-(car ? 8 : 14) * dt))
     const dir = heading(input.yaw).multiplyScalar(-Math.cos(input.pitch))
     dir.y = Math.sin(input.pitch)
-    let dist = car ? 7.4 : camera.aspect < 1 ? 6.2 : 4.85
+    // Ease from a shoulder view to a wider trailing camera. Sweep the whole
+    // offset, including the shoulder, to keep walls between camera and street.
+    const offset =
+      (fight.selected ? 0.55 : portrait ? 0.24 : 0.43) * (1 - chase)
+    const shoulder = V(offset, 0, 0).applyAxisAngle(V(0, 1, 0), input.yaw)
+    const boom = T.MathUtils.lerp(
+      portrait ? 3.45 : 2.65,
+      7.55 + cruising * 0.8,
+      chase,
+    )
+    const ray = dir.clone().multiplyScalar(boom).add(shoulder)
+    const length = ray.length()
+    ray.normalize()
     const hit = sim.castRay(
-      new R.Ray(focus, dir),
-      dist,
+      new R.Ray(focus, ray),
+      length,
       true,
       undefined,
       undefined,
       hero.col,
       car?.body,
     )
-    if (hit) dist = Math.max(0.15, hit.timeOfImpact - 0.18)
-    const shoulder =
-      !car && fight.selected && dist > 2
-        ? V(0.58, 0, 0).applyAxisAngle(V(0, 1, 0), input.yaw)
-        : V()
-    camera.position.copy(focus).addScaledVector(dir, dist)
-    camera.position.add(shoulder)
-    camera.lookAt(focus.clone().add(shoulder))
+    const dist = hit ? Math.max(0.15, hit.timeOfImpact - 0.19) : length
+    camera.position.copy(focus).addScaledVector(ray, dist)
+    camera.lookAt(focus.clone().addScaledVector(shoulder, dist / length))
     hero.actor.visible = dist > 1 || !!car
     renderer.render(scene, camera)
     hudElapsed += dt
@@ -269,6 +323,32 @@ async function start() {
         best = d
       }
     }
+    if (!car) {
+      const inside = (x, z) => Math.abs(p.x - x) < 2 && Math.abs(p.z - z) < 1.65
+      if (inside(-18, 18.5) && hero.hp < 100)
+        near = { label: 'Eat • restore health', use: () => fight.heal() }
+      else if (inside(18, -17) && !ai.alert)
+        near = {
+          label: 'Rest 6 hours',
+          use: () => {
+            time = (time + 6) % 24
+            fight.heal()
+          },
+        }
+      else if (inside(27, 18)) {
+        const damaged = ai.cars.find(
+          (c) =>
+            !c.route &&
+            c.hp < 300 &&
+            c.g.position.distanceTo(doors[1].pos) < 13,
+        )
+        if (damaged)
+          near = {
+            label: 'Repair ' + models[damaged.type],
+            use: () => (damaged.hp = 300),
+          }
+      }
+    }
     document.body.classList.toggle('driving', !!car)
     $('use').hidden = !!transition || (!car && !near)
     $('use').innerHTML =
@@ -277,11 +357,13 @@ async function start() {
         ? Math.abs(car.speed) > 2
           ? 'Slow to exit'
           : 'Exit vehicle'
-        : near?.pos
-          ? (near.open ? 'Close ' : 'Open ') + near.name
-          : near
-            ? (near.route ? 'Take ' : 'Enter ') + models[near.type]
-            : 'Interact')
+        : near?.use
+          ? near.label
+          : near?.pos
+            ? (near.open ? 'Close ' : 'Open ') + near.name
+            : near
+              ? (near.route ? 'Take ' : 'Enter ') + models[near.type]
+              : 'Interact')
     $('speed').textContent =
       car?.hp === 0
         ? 'STALLED'
@@ -306,30 +388,49 @@ async function start() {
   const ctx = $('map').getContext('2d')
   function map(p) {
     ctx.save()
-    ctx.fillStyle = '#374a42'
+    ctx.fillStyle = '#2a6375'
     ctx.fillRect(0, 0, 320, 320)
     ctx.translate(160, 160)
-    ctx.scale(3, 3)
+    ctx.scale(1.75, 1.75)
     ctx.translate(-p.x, -p.z)
-    ctx.fillStyle = '#30353e'
-    for (let x of [-24, 24])
-      for (let z of [-24, 24]) ctx.fillRect(x - 19, z - 19, 38, 38)
-    for (let w of [12, 8]) {
-      ctx.fillStyle = w === 12 ? '#222633' : '#a9b1ac'
-      for (let i of roads) {
-        ctx.fillRect(i - w / 2, -101, w, 202)
-        ctx.fillRect(-101, i - w / 2, 202, w)
+    ctx.fillStyle = '#455649'
+    for (const [x, z, w, h] of islands) {
+      ctx.beginPath()
+      for (let i = 0; i < 128; i++) {
+        const a = (i * Math.PI) / 64
+        ctx.lineTo(
+          x + w * radius(a) * Math.cos(a),
+          z + h * radius(a) * Math.sin(a),
+        )
       }
+      ctx.fill()
+    }
+    for (let w of [11, 7]) {
+      ctx.strokeStyle = w === 11 ? '#283035' : '#c6c2b8'
+      ctx.lineWidth = w
+      for (const road of roads) {
+        ctx.beginPath()
+        ctx.moveTo(0, 0)
+        for (const { p } of road) ctx.lineTo(p.x, p.z)
+        ctx.closePath()
+        ctx.stroke()
+      }
+    }
+    if (ai.alert) {
+      ctx.fillStyle = 'rgba(255,91,70,.24)'
+      ctx.beginPath()
+      ctx.arc(ai.lastKnown.x, ai.lastKnown.z, 32, 0, 7)
+      ctx.fill()
     }
     doors.forEach(({ pos }, i) => {
       ctx.fillStyle = ['#ec9859', '#4e89ed', '#e26b81'][i]
       ctx.beginPath()
-      ctx.arc(pos.x, pos.z, 4.6, 0, 7)
+      ctx.arc(pos.x, pos.z, 7, 0, 7)
       ctx.fill()
       ctx.fillStyle = 'white'
-      ctx.font = 'bold 6px sans-serif'
+      ctx.font = 'bold 10px sans-serif'
       ctx.textAlign = 'center'
-      ctx.fillText(['$', 'G', 'H'][i], pos.x, pos.z + 2)
+      ctx.fillText(['$', 'G', 'H'][i], pos.x, pos.z + 3)
     })
     ctx.fillStyle = '#4988ff'
     for (const entity of [
@@ -338,13 +439,13 @@ async function start() {
     ]) {
       if (entity.hp <= 0) continue
       ctx.beginPath()
-      ctx.arc(entity.g.position.x, entity.g.position.z, 1.9, 0, 7)
+      ctx.arc(entity.g.position.x, entity.g.position.z, 3.3, 0, 7)
       ctx.fill()
     }
     ctx.translate(p.x, p.z)
     ctx.fillStyle = 'white'
-    ctx.font = 'bold 6px sans-serif'
-    ctx.fillText('N', 0, -44)
+    ctx.font = 'bold 10px sans-serif'
+    ctx.fillText('N', 0, -75)
     ctx.rotate(-input.yaw)
     ctx.beginPath()
     ctx.moveTo(0, -7)
