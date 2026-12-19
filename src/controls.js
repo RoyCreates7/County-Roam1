@@ -1,5 +1,5 @@
 import { clamp } from './art.js'
-export function controls(interact, pause) {
+export function controls(interact, pause, wheel) {
   const keys = new Set(),
     state = { x: 0, y: 0, yaw: -0.32, pitch: 0.155, fast: false, last: 0 }
   const held = new Map()
@@ -14,6 +14,8 @@ export function controls(interact, pause) {
     py
   const pad = document.querySelector('#pad')
   function action(k) {
+    if (k === 'KeyQ') wheel()
+    if (k === 'KeyF') state.fire = true
     if (k === 'KeyE') interact()
     if (k === 'Space') state.jump = true
     if (k === 'Sprint') {
@@ -23,6 +25,12 @@ export function controls(interact, pause) {
     if (k === 'Escape') pause()
   }
   window.onkeydown = (e) => {
+    if (
+      document.querySelector('dialog[open]') &&
+      !['Escape', 'KeyQ'].includes(e.code)
+    )
+      return
+    if (e.code === 'Escape') e.preventDefault()
     keys.add(e.code)
     if (!e.repeat) action(e.code)
   }
@@ -43,6 +51,14 @@ export function controls(interact, pause) {
       pad.style.left = ox + 'px'
       pad.style.top = oy + 'px'
     } else {
+      if (
+        e.pointerType === 'mouse' &&
+        e.button === 0 &&
+        !document.getElementById('aim').hidden
+      ) {
+        held.set(id, 'KeyF')
+        state.fire = true
+      }
       look = id
       px = e.clientX
       py = e.clientY
@@ -78,6 +94,7 @@ export function controls(interact, pause) {
   }
   window.onpointerup = window.onpointercancel = (e) => end(e.pointerId)
   window.onblur = () => {
+    state.fire = false
     keys.clear()
     held.clear()
     end(stick)
@@ -92,6 +109,7 @@ export function controls(interact, pause) {
     state.x = dx || down('KeyD') - down('KeyA')
     state.y = dy || down('KeyW') - down('KeyS')
     state.fast = run || down('ShiftLeft')
+    state.fire ||= !!down('KeyF')
     state.gas = down('KeyW')
     state.brake = down('KeyS')
     state.drift = down('Space') || !!(state.gas && state.brake)
@@ -99,7 +117,7 @@ export function controls(interact, pause) {
   return state
 }
 export function engine() {
-  let ctx, osc, gain
+  let ctx, osc, gain, siren, sirenGain
   function unlock() {
     if (!window.AudioContext) return
     if (!ctx) {
@@ -118,13 +136,50 @@ export function engine() {
   addEventListener('keydown', unlock)
   // Touch activation on Safari can arrive on release.
   addEventListener('pointerup', unlock)
-  return (car, gas) => {
+  function update(car, gas, volume = 0) {
     if (!ctx) return
-    gain.gain.setTargetAtTime(car ? 0.075 + gas * 0.05 : 0, ctx.currentTime, 0.1)
+    if (volume && !siren) {
+      siren = ctx.createOscillator()
+      sirenGain = ctx.createGain()
+      sirenGain.gain.value = 0
+      siren.connect(sirenGain)
+      sirenGain.connect(ctx.destination)
+      siren.start()
+    }
+    if (siren) {
+      sirenGain.gain.setTargetAtTime(volume * 0.043, ctx.currentTime, 0.14)
+      siren.frequency.setTargetAtTime(
+        805 + 260 * Math.sin(ctx.currentTime * 5),
+        ctx.currentTime,
+        0.075,
+      )
+    }
+    gain.gain.setTargetAtTime(
+      car ? 0.075 + gas * 0.05 : 0,
+      ctx.currentTime,
+      0.1,
+    )
     osc.frequency.setTargetAtTime(
       43 + Math.abs(car?.speed || 0) * 4 + gas * 19,
       ctx.currentTime,
       0.09,
     )
   }
+  update.shot = (slot) => {
+    if (!ctx) return
+    const n = ctx.createBuffer(
+      1,
+      Math.floor(ctx.sampleRate * 0.16),
+      ctx.sampleRate,
+    )
+    const a = n.getChannelData(0)
+    for (let i = 0; i < a.length; i++)
+      a[i] = (Math.random() - 0.5) * 0.65 * Math.exp((-i / a.length) * 6)
+    const source = ctx.createBufferSource()
+    source.buffer = n
+    source.playbackRate.value = slot === 3 ? 0.68 : 1
+    source.connect(ctx.destination)
+    source.start()
+  }
+  return update
 }

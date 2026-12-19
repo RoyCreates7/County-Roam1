@@ -1,8 +1,8 @@
 import * as T from 'three'
 import { V, clamp, canvasTexture } from './art'
 export function lighting(scene, s) {
-  const sun = new T.DirectionalLight(0xffe4bc, 3),
-    sky = new T.HemisphereLight(0xe2f5ff, 0xffc7a2, 1.7)
+  const sun = new T.DirectionalLight(0xffdab0, 3),
+    sky = new T.HemisphereLight(0xc2ddff, 0xc0a98b, 1.7)
   scene.add(sun, sun.target, sky)
   sun.castShadow = true
   sun.shadow.mapSize.set(1024, 1024)
@@ -14,7 +14,7 @@ export function lighting(scene, s) {
     near: 0.2,
     far: 155,
   })
-  sun.shadow.normalBias = 0.035
+  sun.shadow.normalBias = 0.021
   sun.shadow.bias = -0.0003
   scene.fog = new T.FogExp2(0xffecd5, 0.009)
   const env = canvasTexture(256, 128, (c) => {
@@ -24,6 +24,12 @@ export function lighting(scene, s) {
     )
     c.fillStyle = g
     c.fillRect(0, 0, 256, 128)
+    for (let i = 0; i < 256; i += 6) {
+      c.fillStyle = i % 5 === 0 ? '#ccd6d1' : '#344454'
+      c.fillRect(i, 55 + Math.sin(i * 3) * 4, 5, 8)
+    }
+    c.fillStyle = '#fffef1'
+    c.fillRect(61, 21, 9, 38)
   })
   env.mapping = T.EquirectangularReflectionMapping
   scene.environment = env
@@ -57,16 +63,17 @@ export function lighting(scene, s) {
       }
   scene.add(pools)
   const clouds = canvasTexture(1024, 256, (c) => {
-    c.fillStyle = 'white'
+    c.filter = 'blur(1.8px)'
+    c.fillStyle = 'rgba(255,255,255,.16)'
     for (let i = 0; i < 24; i++) {
       let x = Math.random() * 1024,
         y = 125 - Math.random() * 36
-      for (let j = 0; j < 16; j++) {
+      for (let j = 0; j < 32; j++) {
         c.beginPath()
         c.ellipse(
           x + Math.random() * 68,
-          y - Math.random() * 4,
-          4 + Math.random() * 16,
+          y - Math.random() * 10,
+          3 + Math.random() * 11,
           1 + Math.random() * 4,
           0,
           0,
@@ -110,9 +117,9 @@ export function lighting(scene, s) {
     uniforms.dir.value.set(Math.cos(a), h, 0.55).normalize()
     sun.position.copy(p).addScaledVector(uniforms.dir.value, 70)
     sun.intensity = 4.25 * day
-    sky.intensity = 0.42 + day * 1.52
-    scene.environmentIntensity = 0.2 + day * 0.55
-    uniforms.top.value.set(0x101834).lerp(new T.Color(0x078de4), day)
+    sky.intensity = 0.38 + day * 1.03
+    scene.environmentIntensity = 0.13 + day * 0.48
+    uniforms.top.value.set(0x101834).lerp(new T.Color(0x357eb6), day)
     scene.fog.color
       .set(0x273451)
       .lerp(

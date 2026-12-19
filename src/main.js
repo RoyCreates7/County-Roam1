@@ -1,4 +1,5 @@
 import './style.css'
+import { combat } from './combat.js'
 import * as T from 'three'
 import R from '@dimforge/rapier3d-compat'
 import { V, turn, heading, local } from './art'
@@ -43,11 +44,20 @@ async function start() {
   let car = null,
     near = null,
     transition = null,
-    time = 9.55,
+    time = 8.2,
     night = false
-  const input = controls(interact, pause)
+  const wheel = $('wheel')
+  const input = controls(interact, pause, () => {
+    if (!car && !transition && !dialog.open) fight.toggle()
+  })
+  const fight = combat(scene, sim, R, hero, ai, camera, input, sound)
   const focus = V(-7.85, 1.3, 18)
   function pause() {
+    if (!hero.hp) return
+    if (wheel.open) {
+      wheel.close()
+      return
+    }
     if (dialog.open) dialog.close()
     else {
       dialog.showModal()
@@ -64,10 +74,13 @@ async function start() {
     location.reload()
   }
   document.onvisibilitychange = () => {
-    if (document.hidden && !dialog.open) pause()
+    if (document.hidden && !dialog.open) {
+      wheel.close()
+      pause()
+    }
   }
   function interact() {
-    if (transition || dialog.open) return
+    if (transition || dialog.open || wheel.open) return
     if (car && Math.abs(car.speed) > 2) return
     if (!car && !near) return
     if (!car && near.pos) {
@@ -107,6 +120,13 @@ async function start() {
       }
     }
     if (!outside) return
+    if (!car) {
+      fight.equip(0)
+      if (!c.claimed) {
+        if (c.route || c.patrol) fight.report(c.patrol ? 3 : 2)
+        c.claimed = true
+      }
+    }
     if (c.route) {
       c.route = false
       c.body.setBodyType(R.RigidBodyType.Dynamic, true)
@@ -128,12 +148,14 @@ async function start() {
     input.read()
     const pos = car ? car.g.position : hero.actor.position
     ai.tick(dt, pos)
+
     for (const d of doors) {
       if (car && d.name === 'KEYS AUTO' && d.pos.distanceTo(pos) < 6)
         d.open = true
       d.update(dt, pos)
     }
     if (!car && !transition) hero.walk(dt, input, input.yaw)
+    fight.tick(dt, pos, car, transition)
     for (const c of ai.cars)
       c.drive(dt, c === car && !transition ? input : null)
     sim.step()
@@ -160,6 +182,7 @@ async function start() {
         if (exit) {
           car = null
           scene.add(hero.actor)
+          hero.actor.scale.setScalar(1)
           hero.actor.position.copy(outside)
           hero.actor.rotation.set(0, c.yaw, 0)
           hero.body.setTranslation(outside.clone().add(V(0, 0.92, 0)), true)
@@ -167,7 +190,8 @@ async function start() {
         } else {
           car = c
           c.g.add(hero.actor)
-          hero.actor.position.set(-0.45, -0.82, 0)
+          hero.actor.scale.setScalar(0.82)
+          hero.actor.position.set(-0.45, [-0.79, -0.71, -0.64][c.type], 0)
           hero.actor.rotation.set(0, 0, 0)
           hero.actor.animate(dt, 0, false, true)
           input.last = 0
@@ -213,19 +237,34 @@ async function start() {
       car?.body,
     )
     if (hit) dist = Math.max(0.15, hit.timeOfImpact - 0.18)
+    const shoulder =
+      !car && fight.selected && dist > 2
+        ? V(0.58, 0, 0).applyAxisAngle(V(0, 1, 0), input.yaw)
+        : V()
     camera.position.copy(focus).addScaledVector(dir, dist)
-    camera.lookAt(focus)
+    camera.position.add(shoulder)
+    camera.lookAt(focus.clone().add(shoulder))
     hero.actor.visible = dist > 1 || !!car
     renderer.render(scene, camera)
     hudElapsed += dt
     if (hudElapsed < 0.085) return
     hudElapsed = 0
-    sound(car, input.gas)
+    const patrol = ai.cars.find((c) => c.patrol && c.route && c.hp > 0)
+    const volume =
+      patrol && ai.alert
+        ? Math.max(0, 1 - p.distanceTo(patrol.g.position) / 60)
+        : 0
+    sound(car?.hp ? car : null, input.gas, volume)
     near = null
     let best = 4.3
     for (const c of [...doors, ...ai.cars]) {
       const d = p.distanceTo(c.pos || c.g.position)
-      if (d < best && (!c.route || c.speed < 3) && (!c.pos || d < 2.7)) {
+      if (
+        c.hp !== 0 &&
+        d < best &&
+        (!c.route || c.speed < 3) &&
+        (!c.pos || d < 2.7)
+      ) {
         near = c
         best = d
       }
@@ -243,9 +282,12 @@ async function start() {
           : near
             ? (near.route ? 'Take ' : 'Enter ') + models[near.type]
             : 'Interact')
-    $('speed').textContent = car
-      ? Math.round(Math.abs(car.speed) * 2.237) + ' MPH'
-      : ''
+    $('speed').textContent =
+      car?.hp === 0
+        ? 'STALLED'
+        : car
+          ? Math.round(Math.abs(car.speed) * 2.237) + ' MPH'
+          : ''
     $('clock').innerHTML =
       '<b>' +
       (night ? '☾' : '☀') +
@@ -289,6 +331,16 @@ async function start() {
       ctx.textAlign = 'center'
       ctx.fillText(['$', 'G', 'H'][i], pos.x, pos.z + 2)
     })
+    ctx.fillStyle = '#4988ff'
+    for (const entity of [
+      ...fight.cops,
+      ...ai.cars.filter((c) => c.patrol && c.route),
+    ]) {
+      if (entity.hp <= 0) continue
+      ctx.beginPath()
+      ctx.arc(entity.g.position.x, entity.g.position.z, 1.9, 0, 7)
+      ctx.fill()
+    }
     ctx.translate(p.x, p.z)
     ctx.fillStyle = 'white'
     ctx.font = 'bold 6px sans-serif'
@@ -313,13 +365,13 @@ async function start() {
   function loop(now) {
     const dt = Math.min((now - last) / 1000, 0.1)
     last = now
-    if (!dialog.open) {
+    if (!dialog.open && !wheel.open) {
       acc += dt
-      while (acc >= 1 / 60) {
+      while (acc >= 1 / 60 && hero.hp > 0) {
         step(1 / 60)
         acc -= 1 / 60
       }
-      draw(dt)
+      if (hero.hp > 0) draw(dt)
       if (++frames > 120) {
         if (total > 2.6 && ratio > 0.8) {
           ratio = Math.max(0.8, ratio - 0.125)
@@ -337,6 +389,7 @@ async function start() {
   if (import.meta.env.DEV)
     window.game = {
       ai,
+      fight,
       hero,
       sim,
       input,

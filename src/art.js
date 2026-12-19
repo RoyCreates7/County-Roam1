@@ -61,12 +61,19 @@ export function grain(amount, scale) {
   const n = 128,
     rand = seeded(411)
   const heights = Float32Array.from({ length: n * n }, () => rand() * 2 - 1)
+  // Tileable broad mottling keeps distant surfaces from losing all variation to mipmaps.
+  const cloud = (x, y) =>
+    Math.sin(x * 6.283 + Math.sin(y * 12.566)) * Math.cos(y * 12.566) +
+    0.5 * Math.sin((x + y) * 37.699)
   const mapData = new Uint8Array(n * n * 4),
     normals = mapData.slice()
   for (let i = 0; i < n * n; i++) {
     let v = heights[i]
     const light = clamp(
-      242 + v * amount + heights[(i + 1) % heights.length] * amount * 0.32,
+      219 +
+        24 * cloud((i % n) / n, Math.floor(i / n) / n) +
+        v * amount +
+        heights[(i + 1) % heights.length] * amount * 0.32,
       0,
       255,
     )
@@ -187,8 +194,8 @@ const temp = new T.Object3D()
 export class Scenery {
   batches = new Map()
   plain = standard(0xffffff)
-  plaster = grain(38, 0.38)
-  asphalt = grain(110, 0.58)
+  plaster = grain(70, 0.24)
+  asphalt = grain(135, 0.33)
   steel = standard(0xffffff, { metalness: 0.52, roughness: 0.48 })
   window = standard(0xffffff, {
     roughness: 0.2,

@@ -14,19 +14,23 @@ Use Node.js 22.12+ and npm. Run `npm install`, then `npm run dev`. Open the loca
 | Door, take or exit car | E | Context button |
 | Accelerate / brake then reverse | W / S | Gas / Brake |
 | Slide | Space while steering | Hold Gas and Brake while steering |
+| Weapon wheel on foot | Q, then click a slot | Weapons, then tap a slot |
+| Aim | Right-drag | Drag the right half |
+| Fire | F or left mouse button | Tap or hold Fire |
 | Pause, skip six hours or restart | Escape | Pause icon |
 
-Approach a parked car or one slowing below 3 m/s. Taking an occupied car sends its driver running. There is no wanted system. Slow below 2 m/s to exit. If the driver side is blocked, the game checks the passenger side and rear. The garage opens as you drive up. Restarting resets the session. Sound unlocks on first tap or key press.
+Approach a parked car or one slowing below 3 m/s. Taking an occupied car sends its driver running. Parked civilian vehicles are free to drive. Taking occupied cars, firing a weapon or hitting pedestrians can trigger a police response. Choose unarmed, pistol, carbine or shotgun from the wheel. Weapons have unlimited ammunition and are holstered on entry. Health is shown only for the player, below the map. Blue map dots represent police. Lose sight of the officers until the stars fade. Damage can stall your vehicle. Respawning restarts the session. Slow below 2 m/s to exit. If the driver side is blocked, the game checks the passenger side and rear. The garage opens as you drive up. Restarting resets the session. Sound unlocks on first tap or key press.
 
 ## Production
 
-Run `npm test` for the three vehicle simulations and `npm run build` to generate `dist/`. Serve it over HTTP with `npm run preview`. On Vercel select the Vite preset. On Netlify use the same build command and publish directory `dist`. All geometry, textures, fonts, synthesized sound and physics code ship with the build. No API key, CDN or server-side runtime is required.
+Run `npm test` for vehicle geometry, driving, combat, routes and audio tests and `npm run build` to generate `dist/`. Serve it over HTTP with `npm run preview`. On Vercel select the Vite preset. On Netlify use the same build command and publish directory `dist`. All geometry, textures, fonts, synthesized sound and physics code ship with the build. No API key, CDN or server-side runtime is required.
 
 ## Implementation
 
 - `main.js` handles the fixed 60 Hz physics loop, camera, HUD and seat changes.
 - `art.js`, `world.js` and `interiors.js` build the geometry, map, furniture and door collisions.
 - `player.js`, `vehicle.js` and `traffic.js` manage the articulated characters, suspension, road signals, lane traffic and pedestrians.
+- `combat.js` manages health, aiming, damage and police pursuit. `routes.js` plans lane turns.
 - `controls.js` handles pointer input, keyboard and audio. `lighting.js` handles the sky and day cycle.
 
-Rendering uses a 1.25 pixel ratio ceiling with adaptive downscaling, instanced scenery, pedestrian detail reduction and a local 1024² shadow map. Physics ticks and displayed frame rate are separate. Test sustained frame rate and heat on target hardware, particularly in the central intersection and at night. The world has a fixed boundary. Ambient cars travel straight lanes and recycle at the county edge. The game has no persistence or missions.
+Rendering uses a 1.25 pixel ratio ceiling with adaptive downscaling, instanced scenery, pedestrian detail reduction and a local 1024² shadow map. Physics ticks and displayed frame rate are separate. Test sustained frame rate and heat on target hardware, particularly in the central intersection and at night. The world has a fixed boundary. Ambient cars take turns at junctions, yield to pedestrians and slow near a responding patrol. Officers pursue on foot and the patrol car chooses streets toward the player while alerted. The game has no persistence or missions.

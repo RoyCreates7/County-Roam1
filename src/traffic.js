@@ -1,4 +1,7 @@
 import {
+  box,
+  flat,
+  signTexture,
   Parts,
   colored,
   mesh,
@@ -12,6 +15,7 @@ import {
   random,
   pick,
 } from './art'
+import { approach, advance } from './routes.js'
 import { person } from './player'
 import { vehicle } from './vehicle'
 export function traffic(scene, sim, R, s) {
@@ -51,6 +55,28 @@ export function traffic(scene, sim, R, s) {
           ),
         )
       }
+  const patrol = cars.find((c) => c.route && c.type === 1)
+  patrol.patrol = true
+  const stripe = standard(0x151d28)
+  mesh(patrol.g, box, stripe, 0, 1.063, 0, 1.29, 0.08, 0.225)
+  const lights = [-1, 1].map((j, i) => {
+    const lamp = standard(0x171927, { emissive: i ? 0x1745ff : 0xff1425 })
+    mesh(patrol.g, box, lamp, j * 0.304, 1.134, 0, 0.57, 0.087, 0.195)
+    const logo = mesh(
+      patrol.g,
+      flat,
+      standard(0xffffff, { map: signTexture('POLICE', '#152437', '#ffffff') }),
+      j * 1.024,
+      0.04,
+      0,
+      1.6,
+      0.302,
+      1,
+      false,
+    )
+    logo.rotation.y = (j * Math.PI) / 2
+    return lamp
+  })
   for (let x of [-48, 0, 48])
     for (let z of [-48, 0, 48])
       for (let k = 0; k < 4; k++) {
@@ -104,16 +130,29 @@ export function traffic(scene, sim, R, s) {
     g.scale.setScalar(0.93)
     const proxy = mesh(scene, distant, colored)
     proxy.scale.copy(g.scale)
-    people.push({ g, proxy, axis, dir: Math.random() < 0.5 ? -1 : 1, flee })
+    people.push({
+      hp: 100,
+      g,
+      proxy,
+      axis,
+      dir: Math.random() < 0.5 ? -1 : 1,
+      flee,
+    })
   }
   for (let j of [-1, 1])
     for (let k of [-32, -17, 24, 34]) {
       pedestrian(j * 8, k)
       pedestrian(k, j * 8, 1)
     }
+  const trafficState = { cars, tick, pedestrian, people, alert: 0 }
   let time = 0
   function tick(dt, p) {
     time = (time + dt) % 22
+    for (let i = 0; i < 2; i++)
+      lights[i].emissiveIntensity =
+        trafficState.alert && patrol.route && Math.floor(time * 8) % 2 === i
+          ? 5
+          : 0.12
     const phase = (i) => (time + 11 * i) % 22
     walkLights.forEach((m, i) => {
       m.emissive.set(phase(i) < 8 ? 0x39ffbb : 0xff2200)
@@ -130,10 +169,37 @@ export function traffic(scene, sim, R, s) {
       const f = heading(yaw),
         axis = Math.abs(f.x) > 0.5 ? 1 : 0
       const here = V().copy(body.translation())
-      let target = 8
+      car.panic = Math.max(0, (car.panic || 0) - dt)
+      const responding = car.patrol && trafficState.alert > 0
+      let target = responding ? 12 : car.panic ? 10 : 8
+      // Maintain a braking gap to people crossing and slower traffic.
+      for (const n of people) {
+        if (n.hp <= 0 || (!n.g.visible && !n.proxy.visible)) continue
+        const delta = V().subVectors(n.g.position, here)
+        const ahead = delta.dot(f)
+        if (
+          ahead > 0 &&
+          ahead < 14 &&
+          Math.abs(delta.x * f.z - delta.z * f.x) < 1.85
+        )
+          target = Math.min(target, (ahead - 3.65) * 1.4)
+      }
+      if (
+        !responding &&
+        trafficState.alert &&
+        patrol.route &&
+        patrol.g.position.distanceToSquared(here) < 100
+      )
+        target = Math.min(target, 4)
       for (let k of [-48, 0, 48]) {
         const dist = (k - (axis ? here.x : here.z)) * (axis ? f.x : f.z)
-        if (dist > 9 && dist < 19 && phase(axis) >= 8)
+        if (
+          !car.turn &&
+          dist > 9 &&
+          dist < 19 &&
+          phase(axis) >= 8 &&
+          Math.abs(axis ? here.z : here.x) < 90
+        )
           target = Math.min(target, (dist - 9.6) * 1.6)
       }
       for (const other of [
@@ -149,18 +215,23 @@ export function traffic(scene, sim, R, s) {
         )
           target = Math.min(target, (ahead - (other === p ? 3.4 : 5.3)) * 1.75)
       }
+      if (!car.turn) car.turn = approach(here, f, responding ? p : null)
+      if (car.turn) target = Math.min(target, 6)
+      if (!car.hp) target = 0
       car.braking = target < car.speed - 0.2
       car.speed = damp(car.speed, Math.max(0, target), car.braking ? 9 : 2, dt)
-      here.addScaledVector(f, car.speed * dt)
-      if (Math.max(Math.abs(here.x), Math.abs(here.z)) > 100) {
-        here.addScaledVector(f, -199)
-        body.setTranslation(here, true)
-      }
+      if (car.turn) {
+        const { position, rotation } = advance(car.turn, car.speed * dt)
+        here.copy(position)
+        body.setNextKinematicRotation(rotation)
+        if (car.turn.t === 1) car.turn = null
+      } else here.addScaledVector(f, car.speed * dt)
       body.setNextKinematicTranslation(here)
     }
     for (const npc of people) {
       const { g, axis } = npc,
         pos = g.position
+      if (npc.hp <= 0) continue
       const range = pos.distanceToSquared(p)
       g.visible = range < 400
       npc.proxy.visible = range >= 400 && range < 2500
@@ -191,5 +262,5 @@ export function traffic(scene, sim, R, s) {
       }
     }
   }
-  return { cars, tick, pedestrian }
+  return trafficState
 }

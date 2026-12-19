@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { Scenery, orb, random, pick, local, Parts, colored, mesh } from './art'
+import { Scenery, orb, random, pick, local, colored, mesh } from './art'
 import { interiors } from './interiors'
 export const roads = [-96, -48, 0, 48, 96]
 export function world(scene, sim, R) {
@@ -23,7 +23,7 @@ export function world(scene, sim, R) {
         const [u, v] = local(0, 0, a, i + x, z)
         b(c, u, y - 0.01, v, w, 0.02, d, a, m, false)
       }
-      line(0x494956, 0, 0, 12, 204, a ? 0.003 : 0.005, s.asphalt)
+      line(0x504f50, 0, 0, 12, 204, a ? 0.003 : 0.005, s.asphalt)
       for (let k of [-72, -24, 24, 72])
         for (let j of [-1, 1]) {
           line(0xffbd37, 0.15 * j, k, 0.105, 35)
@@ -36,31 +36,58 @@ export function world(scene, sim, R) {
           }
         }
     }
-  const p = new Parts()
-  for (let i = 0; i < 13; i++)
-    for (let j = 0; j < 6; j++) {
-      const a = i * 2.4,
-        t = j / 6,
-        r = 0.3 + j * 0.56
-      p.add(
-        orb,
-        pick([0x488839, 0x689936, 0x377640, 0x94ae3a]),
-        Math.sin(a) * r,
-        1.7 * Math.sin(t * 2.6) - t * t * 2 + ((i % 3) - 1) * t,
-        Math.cos(a) * r,
-        0.85 - 0.44 * t,
-        0.24,
-        1.38,
-        -Math.atan(1.3 * Math.cos(t * 2.6) - 1.4 * t),
-        a,
-      )
+  // Build a feathered palm once. Each leaflet uses two triangles and shares the trunk's shadow pass.
+  const verts = [],
+    colors = []
+  const leaf = (a, b, c, color) => {
+    for (const v of [a, b, c]) {
+      verts.push(...v)
+      colors.push(color.r, color.g, color.b)
     }
-  const crown = p.bake()
+  }
+  for (let i = 0; i < 20; i++) {
+    const a = i * 2.4,
+      ca = Math.cos(a),
+      sa = Math.sin(a)
+    const rise = 0.6 + (i % 5) * 0.59,
+      radius = 3.5 - 0.16 * (i % 5)
+    const at = (t, offset, drop = 0) => [
+      ca * radius * t - sa * offset,
+      4 * t * (1 - t) * 1.2 + rise * t - 2.1 * t * t - drop,
+      sa * radius * t + ca * offset,
+    ]
+    const tint = new T.Color(
+      [0x315927, 0x426728, 0x748b39, 0x528037, 0x80a844][i % 5],
+    )
+    for (let k = 0; k < 16; k++) {
+      const t = k / 16,
+        u = (k + 1) / 16
+      leaf(at(t, -0.047), at(t, 0.047), at(u, -0.047), tint)
+      leaf(at(t, 0.047), at(u, 0.047), at(u, -0.047), tint)
+      for (let side of [-1, 1]) {
+        const w = 0.52 * Math.sin(Math.PI * (0.08 + t * 0.9)) ** 0.6
+        const tip = at(t + 0.11, w * side, 0.12 + w * 0.45)
+        const c = tint
+          .clone()
+          .multiplyScalar(0.77 + 0.25 * Math.sin(k * 7.4 + i))
+        leaf(at(t, 0), at(u, 0), tip, c)
+        leaf(tip, at(u, 0), at(t + 0.128, w * side * 0.91, 0.17 + w * 0.42), c)
+      }
+    }
+  }
+  const crown = new T.BufferGeometry()
+  crown.setAttribute('position', new T.Float32BufferAttribute(verts, 3))
+  crown.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+  crown.computeVertexNormals()
+  const foliage = colored.clone()
+  foliage.side = T.DoubleSide
   function palm(x, z, h = 6 + random() * 4) {
     s.pole(0x826348, x, h / 2, z, 0.32, h)
+    for (let y = 0.25; y < h - 1.6; y += 0.315)
+      s.pole(0x665338, x, y, z, 0.342, 0.043)
     for (let i = 0; i < 7; i++)
       s.pole(0x58432d, x, h - 0.22 * i, z, 0.44 - i * 0.014, 0.11)
-    s.put(crown, 0xffffff, x, h, z, 1, 1, 1, random() * 6, colored)
+    s.put(crown, 0xffffff, x, h, z, 1, 1, 1, random() * 6, foliage)
     solid(x, h / 2, z, 0.34, h, 0.34)
   }
   for (let side of [-1, 1])
@@ -120,7 +147,7 @@ export function world(scene, sim, R) {
         )
         continue
       }
-      b(0xd6c9b5, x, 0.034, z, 36, 0.09, 36, 0, s.plaster, false)
+      b(0xbab7b2, x, 0.034, z, 36, 0.09, 36, 0, s.plaster, false)
       solid(x, 0, z, 36, 0.15, 36)
       for (let t = -15; t <= 15; t += 3)
         for (let j of [-1, 1]) {
@@ -151,7 +178,80 @@ export function world(scene, sim, R) {
         }
       for (let j of [-1, 1]) {
         const e = x + j * 17
-        for (let k of [-12, 11]) palm(e, z + k)
+        for (let k of [-12, 11]) {
+          palm(e, z + k)
+          b(0x66533c, e, 0.084, z + k, 1.2, 0.01, 1.35, 0, s.plaster, false)
+          for (let q = 0; q < 8; q++) {
+            const a = q * 2.4
+            s.put(
+              orb,
+              q % 2 ? 0x617331 : 0x496b32,
+              e + 0.32 * Math.cos(a),
+              0.274,
+              z + k + 0.33 * Math.sin(a),
+              0.22,
+              0.66,
+              0.208,
+              a,
+              s.plain,
+              true,
+              0.7,
+            )
+          }
+        }
+        for (let t = -17; t <= 17; t += 2) {
+          b(
+            0x9f998e,
+            e + j * 0.85,
+            0.086,
+            z + t,
+            0.296,
+            0.045,
+            1.97,
+            0,
+            s.plaster,
+            false,
+          )
+          b(
+            0x686765,
+            e + j * 1.13,
+            0.012,
+            z + t,
+            0.258,
+            0.006,
+            1.96,
+            0,
+            s.asphalt,
+            false,
+          )
+        }
+        for (let t of [-7, 7]) {
+          b(
+            0x272c2d,
+            e + j * 1.19,
+            0.017,
+            z + t,
+            0.33,
+            0.015,
+            0.824,
+            0,
+            s.steel,
+            false,
+          )
+          for (let d = -3; d <= 3; d++)
+            b(
+              0x6d6d66,
+              e + j * 1.19,
+              0.026,
+              z + t + d * 0.1,
+              0.332,
+              0.01,
+              0.035,
+              0,
+              s.steel,
+              false,
+            )
+        }
         s.pole(0x303839, e, 3, z + 2, 0.13, 6)
         b(0x313942, e - j * 0.75, 6, z + 2, 1.65, 0.12, 0.13)
         b(0xffefcf, e - j * 1.47, 5.9, z + 2, 0.72, 0.15, 0.34, 0, s.bulbs)

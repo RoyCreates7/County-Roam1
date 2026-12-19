@@ -299,3 +299,173 @@ dialog small {
     height: 37px;
   }
 }
+#life {
+  position: absolute;
+  top: calc(100% + 6px);
+  width: clamp(112px, 12vw, 168px);
+  height: 10px;
+  border-radius: 10px;
+  background: #18212ed9;
+  border: 2px solid #13222c;
+  overflow: hidden;
+}
+#life span {
+  display: block;
+  background: #52ebae;
+  height: 100%;
+  transition: width 0.2s;
+}
+#weapons,
+#wanted,
+#fire {
+  position: absolute;
+  right: var(--edge);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font-size: 13px;
+}
+#weapons {
+  top: calc(var(--top) + 53px);
+  padding: 0 13px;
+}
+.driving #weapons,
+.driving #fire,
+.driving #aim {
+  display: none;
+}
+#wanted {
+  top: calc(var(--top) + 104px);
+  background: #152331de;
+  border-radius: 14px;
+  color: #ffc457;
+  padding: 4px 11px;
+  font-size: 18px;
+  letter-spacing: 3px;
+}
+#fire {
+  bottom: calc(var(--bot) + 157px);
+  width: 66px;
+  height: 66px;
+  background: #a23726cc;
+  border: 2px solid #fff9;
+}
+#aim,
+#damage {
+  position: absolute;
+  pointer-events: none;
+}
+#aim {
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  border: 2px solid white;
+  box-shadow: 0 0 3px #111;
+  display: grid;
+  place-items: center;
+}
+#aim:after {
+  content: '';
+  background: white;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+}
+#aim.hit {
+  border-color: #ff6956;
+  transform: translate(-50%, -50%) scale(1.4);
+}
+#damage {
+  inset: 0;
+  box-shadow: inset 0 0 80px #c32a20;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+#wheel {
+  width: min(90vw, 88dvh, 390px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  padding: 0;
+  border: 2px solid #ffffff87;
+  background: conic-gradient(
+    from 45deg,
+    #101d2ded 0 24.8%,
+    #fff7 24.8% 25%,
+    #101d2ded 25% 49.8%,
+    #fff7 49.8% 50%,
+    #101d2ded 50% 74.8%,
+    #fff7 74.8% 75%,
+    #101d2ded 75% 99.8%,
+    #fff7 99.8% 100%
+  );
+}
+#wheel button {
+  display: grid;
+  place-content: center;
+  place-items: center;
+  background: none;
+  border: none;
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 35%;
+  height: 35%;
+  backdrop-filter: none;
+  font-weight: 700;
+}
+#wheel svg {
+  width: 56px;
+  fill: currentColor;
+}
+#wheel button.active,
+#wheel button:hover {
+  color: #66fadc;
+}
+[data-slot='0'] {
+  top: 18%;
+  left: 50%;
+}
+[data-slot='1'] {
+  top: 50%;
+  left: 82%;
+}
+[data-slot='2'] {
+  top: 82%;
+  left: 50%;
+}
+[data-slot='3'] {
+  top: 50%;
+  left: 18%;
+}
+#wheel #closeWheel {
+  background: #13202e;
+  border: 1px solid #fff7;
+  left: 50%;
+  top: 50%;
+  width: 24%;
+  height: 24%;
+  font-size: 27px;
+}
+@media (pointer: coarse), (max-width: 850px) {
+  #life {
+    width: 98px;
+  }
+}
+@media (max-width: 570px) {
+  section {
+    top: calc(100% + 14px);
+  }
+}
+@media (max-height: 480px) {
+  #fire {
+    bottom: var(--bot);
+    right: calc(var(--edge) + 184px);
+  }
+  #wanted {
+    top: var(--top);
+    right: calc(var(--edge) + 194px);
+  }
+}
