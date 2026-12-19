@@ -1,0 +1,195 @@
+import {
+  Parts,
+  colored,
+  mesh,
+  ball as head,
+  V,
+  heading,
+  local,
+  ball,
+  standard,
+  damp,
+  random,
+  pick,
+} from './art'
+import { person } from './player'
+import { vehicle } from './vehicle'
+export function traffic(scene, sim, R, s) {
+  const cars = [],
+    people = [],
+    signals = [],
+    walkLights = []
+  for (let i = 0; i < 3; i++)
+    cars.push(
+      vehicle(
+        scene,
+        sim,
+        R,
+        i,
+        [-4.61, 4.6, 17][i],
+        [16.4, 27, 4.5][i],
+        i === 2 ? -Math.PI / 2 : 0,
+        [0xff4220, 0x4597df, 0xf0dbb4][i],
+      ),
+    )
+  for (let axis = 0; axis < 2; axis++)
+    for (let j of [-1, 1])
+      for (let k = 0; k < 2; k++) {
+        const a = (axis * Math.PI) / 2 + (j < 0 ? Math.PI : 0)
+        const [x, z] = local(0, 0, a, 2, k ? 75 : 18 + random() * 14)
+        cars.push(
+          vehicle(
+            scene,
+            sim,
+            R,
+            (axis + k + (j > 0)) % 3,
+            x,
+            z,
+            a,
+            pick([0x297487, 0xeab340, 0xefefeb, 0x752344]),
+            true,
+          ),
+        )
+      }
+  for (let x of [-48, 0, 48])
+    for (let z of [-48, 0, 48])
+      for (let k = 0; k < 4; k++) {
+        const a = (k * Math.PI) / 2
+        function at(u, v, y) {
+          const [X, Z] = local(x, z, a, u, v)
+          return [X, y, Z]
+        }
+        s.pole(0x34363c, ...at(6.5, -6.5, 2.8), 0.13, 5.6)
+        s.block(0x363739, ...at(4, -6.5, 5.5), 5, 0.12, 0.12, a)
+        s.block(0x222328, ...at(2, -6.5, 4.85), 0.52, 1.32, 0.35, a)
+        const walk = (walkLights[k % 2] ??= standard(0x111111, {
+          emissive: 0x39ffbb,
+        }))
+        s.block(0x1c2424, ...at(6.5, -6.5, 2.6), 0.47, 0.56, 0.27, a)
+        s.block(
+          0xffffff,
+          ...at(6.5, -6.34, 2.6),
+          0.28,
+          0.32,
+          0.05,
+          a,
+          walk,
+          false,
+        )
+        for (let l = 0; l < 3; l++) {
+          const mat = (signals[(k % 2) * 3 + l] ??= standard(0x252525, {
+            emissive: [0xff1320, 0xffab12, 0x08ff68][l],
+          }))
+          s.put(
+            ball,
+            0xffffff,
+            ...at(2, -6.28, 5.25 - l * 0.4),
+            0.33,
+            0.33,
+            0.19,
+            a,
+            mat,
+            false,
+          )
+        }
+      }
+  const distant = new Parts()
+    .box(0x3b485e, 0, 0.47, 0, 0.45, 0.88, 0.28)
+    .box(0x296994, 0, 1.19, 0, 0.58, 0.64, 0.33)
+    .add(head, 0xb57651, 0, 1.71, 0, 0.34, 0.41, 0.36)
+    .bake()
+  function pedestrian(x, z, axis = 0, flee = 0) {
+    const g = person(scene, pick([0xc34f43, 0x27a99e, 0xffb934, 0xd5cded]))
+    g.position.set(x, 0.1, z)
+    g.scale.setScalar(0.93)
+    const proxy = mesh(scene, distant, colored)
+    proxy.scale.copy(g.scale)
+    people.push({ g, proxy, axis, dir: Math.random() < 0.5 ? -1 : 1, flee })
+  }
+  for (let j of [-1, 1])
+    for (let k of [-32, -17, 24, 34]) {
+      pedestrian(j * 8, k)
+      pedestrian(k, j * 8, 1)
+    }
+  let time = 0
+  function tick(dt, p) {
+    time = (time + dt) % 22
+    const phase = (i) => (time + 11 * i) % 22
+    walkLights.forEach((m, i) => {
+      m.emissive.set(phase(i) < 8 ? 0x39ffbb : 0xff2200)
+      m.emissiveIntensity = 2
+    })
+    signals.forEach((m, i) => {
+      const t = phase(Math.floor(i / 3))
+      m.emissiveIntensity = i % 3 === (t < 8 ? 2 : t < 10 ? 1 : 0) ? 3 : 0
+    })
+    for (const car of cars) {
+      const { g, body, yaw } = car
+      g.visible = p.distanceToSquared(g.position) < 8100 || !car.route
+      if (!car.route) continue
+      const f = heading(yaw),
+        axis = Math.abs(f.x) > 0.5 ? 1 : 0
+      const here = V().copy(body.translation())
+      let target = 8
+      for (let k of [-48, 0, 48]) {
+        const dist = (k - (axis ? here.x : here.z)) * (axis ? f.x : f.z)
+        if (dist > 9 && dist < 19 && phase(axis) >= 8)
+          target = Math.min(target, (dist - 9.6) * 1.6)
+      }
+      for (const other of [
+        p,
+        ...cars.filter((c) => c !== car).map((c) => c.g.position),
+      ]) {
+        const delta = V().subVectors(other, here),
+          ahead = delta.dot(f)
+        if (
+          ahead > 0 &&
+          ahead < 13 &&
+          Math.abs(delta.x * f.z - delta.z * f.x) < 2
+        )
+          target = Math.min(target, (ahead - (other === p ? 3.4 : 5.3)) * 1.75)
+      }
+      car.braking = target < car.speed - 0.2
+      car.speed = damp(car.speed, Math.max(0, target), car.braking ? 9 : 2, dt)
+      here.addScaledVector(f, car.speed * dt)
+      if (Math.max(Math.abs(here.x), Math.abs(here.z)) > 100) {
+        here.addScaledVector(f, -199)
+        body.setTranslation(here, true)
+      }
+      body.setNextKinematicTranslation(here)
+    }
+    for (const npc of people) {
+      const { g, axis } = npc,
+        pos = g.position
+      const range = pos.distanceToSquared(p)
+      g.visible = range < 400
+      npc.proxy.visible = range >= 400 && range < 2500
+      if (range >= 2500) continue
+      const key = axis ? 'x' : 'z'
+      let speed = 1.75
+      for (const c of cars)
+        if (c.g.position.distanceToSquared(pos) < 13 && Math.abs(c.speed) > 1) {
+          npc.flee = 1.5
+          npc.dir = Math.sign(pos[key] - c.g.position[key]) || 1
+        }
+      if (npc.flee > 0) {
+        speed = 5
+        npc.flee -= dt
+      } else if (Math.abs(pos[key]) > 36) npc.dir = -Math.sign(pos[key])
+      else if (
+        pos[key] * npc.dir < -6 &&
+        pos[key] * npc.dir > -6.3 &&
+        phase(axis) > 1.6
+      )
+        speed = 0
+      pos[key] += speed * dt * npc.dir
+      g.rotation.y = (axis ? Math.PI / 2 : 0) + (npc.dir > 0 ? Math.PI : 0)
+      if (g.visible) g.animate(dt, speed)
+      else {
+        npc.proxy.position.copy(pos)
+        npc.proxy.rotation.copy(g.rotation)
+      }
+    }
+  }
+  return { cars, tick, pedestrian }
+}

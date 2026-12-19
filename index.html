@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"
+    />
+    <title>County Roam • Marlin County</title>
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <div id="hud">
+      <canvas id="map" width="320" height="320"></canvas>
+      <section>
+        <strong id="place">Pelican Key</strong><small>MARLIN COUNTY</small>
+      </section>
+    </div>
+    <header>
+      <span id="clock"></span
+      ><button data-key="Escape" aria-label="Pause">❚❚</button>
+    </header>
+    <footer>
+      <kbd>W A S D</kbd> Move　 <kbd>Shift</kbd> Sprint　
+      <kbd>Space</kbd> Jump　 <kbd>Drag</kbd> Look
+    </footer>
+    <aside id="speed"></aside>
+    <div id="pad"><i></i></div>
+    <div id="actions">
+      <button id="run" data-key="Sprint">Sprint</button
+      ><button id="jump" data-key="Space">Jump</button
+      ><button data-key="KeyS">Brake</button
+      ><button data-key="KeyW">Gas</button>
+    </div>
+    <button id="use" data-key="KeyE"></button>
+    <dialog>
+      <small>MARLIN COUNTY</small><strong>Paused</strong>
+      <p>
+        Explore the county. Approach a door or slow vehicle to interact. Stop
+        before exiting.
+      </p>
+      <p id="guide">WASD to drive • Space to drift • E to interact</p>
+      <button id="resume">Resume</button><button id="skip">Skip 6 hours</button
+      ><button id="reset">Return downtown</button>
+    </dialog>
+    <div id="loading">COUNTY ROAM</div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
