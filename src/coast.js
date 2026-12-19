@@ -1,3 +1,4 @@
+import { vegetation } from './vegetation.js'
 import * as T from 'three'
 import {
   V,
@@ -111,50 +112,11 @@ export function coast(scene, sim, R, s, solid, palm) {
       false,
     )
   }
-  const leaves = standard(0xffffff, {
-    side: T.DoubleSide,
-    alphaTest: 0.44,
-    map: canvasTexture(256, 256, (c) => {
-      for (let i = 0; i < 3600; i++) {
-        const t = random() * 6.28,
-          r = Math.sqrt(random()) * (101 + 14 * Math.sin(t * 9))
-        const x = 128 + Math.cos(t) * r,
-          y = 128 + Math.sin(t) * r
-        const light = 34 + (256 - y) * 0.18 + random() * 25
-        c.fillStyle = 'hsl(70,22%,' + light + '%)'
-        c.beginPath()
-        c.ellipse(x, y, 3, 7, t + random() * 2, 0, 7)
-        c.fill()
-      }
-    }),
-  })
-  function shrub(
-    x,
-    z,
-    h,
-    y = 0.1,
-    tint = pick([0x607433, 0x465d29, 0x818446]),
-  ) {
-    for (let a = 0; a < 3; a++)
-      s.put(
-        flat,
-        tint,
-        x,
-        y + h * 0.43,
-        z,
-        h * 1.4,
-        h,
-        1,
-        a * 1.047,
-        leaves,
-        true,
-        0,
-        0.14,
-      )
-  }
+  const { shrub, verge, contact } = vegetation(s)
   for (let x of [-11, 11])
     for (let z of [-32, -21, -12, 15, 26, 36]) {
-      shrub(x, z, 3.8, 1.4)
+      shrub(x, z, 4.7, 1.6)
+      contact(x, z, 0.12, 5, 5)
       s.pole(0x624333, x, 1.5, z, 0.25, 3)
       for (let i = 0; i < 6; i++)
         shrub(
@@ -284,6 +246,10 @@ export function coast(scene, sim, R, s, solid, palm) {
               3 + random() * 2,
             )
         }
+        if (!driveway) {
+          const edge = at(side * (width + 0.65 + random() * 0.6))
+          verge(edge.x, edge.z, yaw)
+        }
         if (driveway) {
           if (i % 3 === 1 && side === 1)
             s.parking.push({
@@ -294,6 +260,7 @@ export function coast(scene, sim, R, s, solid, palm) {
         else if (i % 3 === 0) shrub(q.x, q.z, 1 + random() * 3)
         if (i % 11 !== 4 || !inland(at(23 * side), 8)) continue
         const home = at(17 * side)
+        contact(home.x, home.z, -0.03, 16, 18)
         const paint = pick([0xebc49b, 0x92baae, 0xd3aea4, 0xcbcfb4])
         function part(col, u, y, v, w, h, d, mat = s.plain, tilt = 0) {
           const r = at(17 * side + u, v)
@@ -317,6 +284,20 @@ export function coast(scene, sim, R, s, solid, palm) {
         part(0xb33926, -11 * side, 1.17, 2.46, 0.14, 0.19, 0.04)
         part(0x334e44, -9.8 * side, 0.46, -2.37, 0.65, 1, 0.65)
         part(0x192e2b, -9.8 * side, 1, -2.37, 0.72, 0.09, 0.72)
+        for (let j of [-1, 1]) {
+          for (let k = 0; k < 9; k++)
+            part(
+              0x725c43,
+              -4.24 * side,
+              1.12 + k * 0.19,
+              j * 4.44,
+              0.11,
+              0.135,
+              0.5,
+            )
+          part(0xe8dac6, -4.28 * side, 2.97, j * 3, 0.53, 0.12, 3.3)
+          part(0x4e5655, -4.33 * side, 1.14, j * 4.88, 0.3, 0.37, 0.24)
+        }
         part(0x714735, -4 * side, 1.2, 0, 0.22, 2.45, 1.42)
         part(0xfaf1dd, -5 * side, 2.73, 0, 2.8, 0.19, 10.5)
         part(0xe0d3bc, -8.45 * side, 0.004, 0, 8.9, 0.034, 3.8, s.paving)

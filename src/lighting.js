@@ -2,7 +2,7 @@ import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
 import * as T from 'three'
 import { V, clamp, canvasTexture } from './art'
 export function lighting(scene, s) {
-  const sun = new T.DirectionalLight(0xffdab0, 3),
+  const sun = new T.DirectionalLight(0xffddb7, 3),
     sky = new T.HemisphereLight(0xc2ddff, 0xc0a98b, 1.7)
   scene.add(sun, sun.target, sky)
   sun.castShadow = true
@@ -122,9 +122,11 @@ export function lighting(scene, s) {
     sun.target.position.copy(p)
     uniforms.dir.value.set(Math.cos(a), h, 0.55).normalize()
     sun.position.copy(p).addScaledVector(uniforms.dir.value, 70)
-    sun.intensity = 4.25 * day
-    sky.intensity = 0.38 + day * 1.03
-    scene.environmentIntensity = 0.13 + day * 0.48
+    const warmth = 1 - clamp(h * 1.38, 0, 1)
+    sun.color.setRGB(1, 0.9 - 0.35 * warmth, 0.78 - 0.5 * warmth)
+    sun.intensity = 4.85 * day
+    sky.intensity = 0.36 + day * 0.86
+    scene.environmentIntensity = 0.14 + day * 0.57
     uniforms.top.value.set(0x101834).lerp(new T.Color(0x357eb6), day)
     scene.fog.color
       .set(0x273451)

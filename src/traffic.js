@@ -161,7 +161,7 @@ export function traffic(scene, sim, R, s) {
       pedestrian(j * 8, k)
       pedestrian(k, j * 8, 1)
     }
-  const trafficState = { cars, tick, pedestrian, people, alert: 0 }
+  const trafficState = { cars, tick, pedestrian, people, alert: 0, detail: 0 }
   let time = 0
   function tick(dt, p) {
     time = (time + dt) % 22
@@ -183,7 +183,8 @@ export function traffic(scene, sim, R, s) {
     let crossing = cars.find((c) => c.route && c.turn && c.hp)
     for (const car of cars) {
       const { g, body, yaw } = car
-      g.visible = p.distanceToSquared(g.position) < 12544
+      g.visible =
+        p.distanceToSquared(g.position) < (112 - trafficState.detail * 12) ** 2
       if (!car.route) continue
       const f = heading(yaw),
         axis = Math.abs(f.x) > 0.5 ? 1 : 0
@@ -289,8 +290,8 @@ export function traffic(scene, sim, R, s) {
         pos = g.position
       if (npc.hp <= 0) continue
       const range = pos.distanceToSquared(p)
-      g.visible = range < 400
-      npc.proxy.visible = range >= 400 && range < 2500
+      g.visible = range < (20 - trafficState.detail * 2.5) ** 2
+      npc.proxy.visible = !g.visible && range < 2500
       if (range >= 2500) continue
       const key = axis ? 'x' : 'z'
       let speed = 1.75

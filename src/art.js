@@ -269,6 +269,7 @@ export class Scenery {
       )
     this.put(flat, 0xffffff, x, y, z, w, h, 1, yaw, this.signs.get(key), false)
   }
+  detail = []
   finish() {
     for (const { geo, mat, cast, data } of this.batches.values()) {
       const m = new T.InstancedMesh(geo, mat, data.length)
@@ -279,6 +280,7 @@ export class Scenery {
       m.receiveShadow = true
       m.castShadow = cast
       m.computeBoundingSphere()
+      if (mat.userData.detail) this.detail.push(m)
       this.scene.add(m)
     }
     this.batches.clear()

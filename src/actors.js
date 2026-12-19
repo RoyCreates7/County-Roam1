@@ -1,3 +1,4 @@
+import { sampleStride } from './gait.js'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
@@ -116,13 +117,14 @@ export function cast(scene, color, hero, police) {
       rot.setFromUnitVectors(from, dir.set(x, y, z).normalize()),
     )
   }
-  let phase = 0,
-    motion = 0,
+  let motion = 0,
     clock = 0,
     seat = false
+  const gait = new Float32Array(12)
+  let cycle = 0,
+    blend = 0
   function arms(aim = false, pitch = 0, long = false) {
     for (const { side, a, b, upper, lower, j } of limbs) {
-      const s = j * Math.sin(phase) * motion
       if (seat || (aim && (j < 0 || long))) {
         const ang = seat ? -0.43 : -pitch
         align(
@@ -135,14 +137,17 @@ export function cast(scene, color, hero, police) {
         )
         align(b, a, lower, -j * 0.32, Math.sin(ang) + 0.19, Math.cos(ang))
       } else {
-        align(a, side + 'Shoulder', upper, j * 0.175, -1, -s * 0.78 - 0.12)
+        const i = j < 0 ? 6 : 10
+        const u = gait[i] * blend,
+          v = gait[i + 1] * blend
+        align(a, side + 'Shoulder', upper, j * 0.175, -Math.cos(u), Math.sin(u))
         align(
           b,
           a,
           lower,
           j * 0.065,
-          -1 + motion * 0.62,
-          0.19 - s * 0.64 + motion * 0.37,
+          -Math.cos(v),
+          Math.sin(v) + 0.15 * (1 - blend),
         )
       }
       pose(
@@ -167,16 +172,21 @@ export function cast(scene, color, hero, police) {
   g.animate = (dt, speed, jump = false, sit = false) => {
     clock += dt
     seat = sit
+    cycle =
+      (cycle +
+        (dt * speed) /
+          (1.28 + Math.min(1, Math.max(0, (speed - 1) / 3.6)) * 1.73)) %
+      1
+    sampleStride(cycle, speed, gait)
+    blend = damp(blend, !sit && !jump ? clamp(speed / 0.82, 0, 1) : 0, 15, dt)
     motion = damp(motion, clamp(speed / 5, 0, 1), 11, dt)
-    phase += dt * (speed > 0.1 ? 5.8 + speed * 1.26 : 0)
-    const wave = Math.sin(phase),
-      bob = motion * 0.038 * Math.cos(phase * 2)
+    const bob = blend * gait[0]
     bones.Hips.position.copy(pelvis)
     bones.Hips.position.y += sit ? 0 : jump ? -0.1 : bob - 0.026 * motion
     pose(
       'Hips',
       null,
-      rot.setFromEuler(e.set(0, 0.115 * wave * motion, -0.047 * wave * motion)),
+      rot.setFromEuler(e.set(0, -gait[2] * blend, gait[1] * blend * 0.6)),
     )
     for (const key of [
       'Spine',
@@ -194,25 +204,25 @@ export function cast(scene, color, hero, police) {
         rot.setFromEuler(
           e.set(
             key === 'Head' ? 0 : 0.105 * motion + 0.014 * Math.sin(clock * 2.2),
-            -0.105 * wave * motion,
+            -(gait[2] + gait[3]) * blend,
             0,
           ),
         ),
       )
     }
     for (const { side, j, th, leg, hip, shin } of limbs) {
-      const swing = motion * wave * j
-      const lift = Math.max(0, j * Math.cos(phase)) * motion
+      const i = j < 0 ? 4 : 8
       const upper = sit
         ? 1.51
         : jump
           ? 0.85 + j * 0.35
-          : 0.085 + swing * 0.82 + lift * 0.34
+          : 0.06 * (1 - blend) + blend * gait[i]
       const lower = sit
         ? -0.13
         : jump
           ? -0.67
-          : -0.09 + swing * 0.82 - lift * 1.17
+          : -0.06 * (1 - blend) + blend * gait[i + 1]
+      const lift = Math.max(0, upper - lower - 0.38) * 0.56
       align(th, 'Hips', hip, j * 0.035, -Math.cos(upper), Math.sin(upper))
       align(leg, th, shin, j * 0.021, -Math.cos(lower), Math.sin(lower))
       pose(

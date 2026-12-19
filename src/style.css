@@ -469,3 +469,4 @@ dialog small {
     right: calc(var(--edge) + 194px);
   }
 }
+#pause #perf {display:block;letter-spacing:.04em;font-size:12px;color:#c1dfda;margin:8px 0}

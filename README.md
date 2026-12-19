@@ -42,3 +42,9 @@ At Palm Mart, approach the counter to restore lost health. Rest near the Bay Hou
 Civilians report incidents after a delay. Gunfire can carry through cover. Police sightings update the red search area on the map. Break sight and move away from that area. Changing cars unseen speeds up the countdown after two seconds. Each countdown removes one star. Higher alerts bring faster reinforcements.
 
 See [asset credits](CREDITS.md) for the bundled art sources.
+
+## Adaptive graphics and local assets
+
+Pause to see the most recent one-second frame rate and render scale. The renderer samples frame times and lowers resolution, distant detail and shadow update frequency under sustained load. It increases quality after sustained headroom. The game targets 30 FPS or higher. Physics and input simulation remain at 60 Hz. Actual rendering speed depends on hardware, heat and browser settings.
+
+The three vehicle GLBs are built from original vehicle geometry. Run `node scripts/fleet.mjs` to rebake them after changing the geometry. The runtime shares loaded buffers and keeps doors, lights and wheels independent. To regenerate the stride tracks, run `node scripts/stride.mjs humanoid3d_walk.txt humanoid3d_run.txt` using the source files linked in CREDITS.md. Both sets of generated assets are checked in and ready to deploy.

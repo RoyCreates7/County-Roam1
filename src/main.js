@@ -1,3 +1,4 @@
+import { qualityController } from './quality.js'
 import { loadCast } from './actors.js'
 import './style.css'
 import { combat } from './combat.js'
@@ -10,10 +11,14 @@ import { lighting } from './lighting'
 import { controls, engine } from './controls'
 import { player } from './player'
 import { traffic } from './traffic'
-import { models } from './vehicle'
+import { loadFleet, models } from './vehicle'
 const $ = (id) => document.getElementById(id)
 async function start() {
-  await Promise.all([R.init(), loadCast().catch(console.warn)])
+  await Promise.all([
+    R.init(),
+    loadFleet().catch(console.warn),
+    loadCast().catch(console.warn),
+  ])
   const renderer = new T.WebGLRenderer({
     antialias: true,
     powerPreference: 'high-performance',
@@ -24,12 +29,12 @@ async function start() {
   document.body.prepend(renderer.domElement)
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(56, 1, 0.05, 300)
-  let ratio = Math.min(devicePixelRatio, 1.25)
+  const quality = qualityController(devicePixelRatio)
   function resize() {
     camera.aspect = innerWidth / innerHeight
     camera.fov = camera.aspect < 1 ? 75 : 56
     camera.updateProjectionMatrix()
-    renderer.setPixelRatio(ratio)
+    renderer.setPixelRatio(quality.ratio)
     renderer.setSize(innerWidth, innerHeight, false)
   }
   window.onresize = resize
@@ -253,6 +258,7 @@ async function start() {
   function draw(dt) {
     const p = car ? car.g.position : hero.actor.position
     night = light(time, p)
+    renderer.toneMappingExposure = night ? 1.11 : 0.93
     beam.intensity = night && car ? 95 : 0
     if (car) {
       beam.position.copy(p).addScaledVector(heading(car.yaw), 2.4)
@@ -462,9 +468,11 @@ async function start() {
   let last = performance.now(),
     acc = 0,
     frames = 0,
-    total = 0
+    sampleTime = 0,
+    sampleFrames = 0
   function loop(now) {
-    const dt = Math.min((now - last) / 1000, 0.1)
+    const elapsed = Math.max(0, (now - last) / 1000)
+    const dt = Math.min(elapsed, 0.1)
     last = now
     if (!dialog.open && !wheel.open) {
       acc += dt
@@ -473,14 +481,25 @@ async function start() {
         acc -= 1 / 60
       }
       if (hero.hp > 0) draw(dt)
-      if (++frames > 120) {
-        if (total > 2.6 && ratio > 0.8) {
-          ratio = Math.max(0.8, ratio - 0.125)
-          resize()
-        }
-        frames = total = 0
+      sampleTime += elapsed
+      sampleFrames++
+      if (sampleTime >= 1) {
+        $('perf').textContent =
+          Math.round(sampleFrames / sampleTime) +
+          ' FPS • Render scale ' +
+          Math.round(quality.ratio * 100) +
+          '%'
+        sampleFrames = sampleTime = 0
       }
-      total += dt
+      if (quality.measure(dt)) {
+        resize()
+        ai.detail = quality.level
+        for (const m of s.detail) m.visible = quality.level < 3
+        renderer.shadowMap.autoUpdate = quality.level < 2
+      }
+      if (!renderer.shadowMap.autoUpdate)
+        renderer.shadowMap.needsUpdate =
+          ++frames % (quality.level === 4 ? 3 : 2) === 0
     }
     requestAnimationFrame(loop)
   }
